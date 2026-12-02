@@ -1,0 +1,102 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const options = await getCollection('sfClassOptions');
+  return options.map((opt) => ({
+    params: { id: opt.id },
+    props: { opt },
+  }));
+}
+
+const { opt } = Astro.props;
+const { data } = opt;
+const { Content } = await render(opt);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+
+    <article class="detail-card">
+      <header class="detail-header">
+        <div class="title-row">
+          <div class="title-group">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+            {data.source && (
+              <span class="source-tag" title="Источник">{data.source}</span>
+            )}
+          </div>
+        </div>
+        {data.reqLevel && (
+          <p class="meta-line">Требуемый уровень: {data.reqLevel}</p>
+        )}
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-line {
+    margin: 0.35rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+</style>

@@ -1,0 +1,311 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const spells = await getCollection('spells');
+const feats = await getCollection('feats');
+const races = await getCollection('races');
+const classes = await getCollection('classes');
+const bestiary = await getCollection('bestiary');
+
+const sections = [
+  {
+    title: 'Заклинания',
+    description: 'Поиск по кругу, школе, классу, испытаниям и компонентам.',
+    href: '/pf1e/spells',
+    ready: false,
+    count: `${spells.length} шт.`,
+  },
+  {
+    title: 'Черты',
+    description: 'Боевые, метамагические, общие черты и их требования.',
+    href: '/pf1e/feats',
+    ready: false,
+    count: `${feats.length} шт.`,
+  },
+  {
+    title: 'Классы',
+    description: 'Базовые, основные и гибридные классы Pathfinder 1e.',
+    href: '/pf1e/classes',
+    ready: false,
+    count: `${classes.length} шт.`,
+  },
+  {
+    title: 'Архетипы',
+    description: 'Вариации классов и заменяемые классовые умения.',
+    href: '/pf1e/archetypes',
+    ready: false,
+  },
+  {
+    title: 'Престиж-классы',
+    description: 'Специализированные классы для персонажей высоких уровней.',
+    href: '/pf1e/prestige-classes',
+    ready: false,
+  },
+  {
+    title: 'Расы',
+    description: 'Основные, редкие и экзотические расы, альтернативные черты.',
+    href: '/pf1e/races',
+    ready: false,
+    count: `${races.length} шт.`,
+  },
+  {
+    title: 'Бестиарий',
+    description: 'Монстры, статблоки, ПО и особые способности.',
+    href: '/pf1e/bestiary',
+    ready: false,
+    count: `${bestiary.length} шт.`, 
+  },
+  {
+    title: 'Снаряжение',
+    description: 'Оружие, броня, магические предметы и алхимия.',
+    href: '/pf1e/equipment',
+    ready: false,
+  },
+  {
+    title: 'Правила и состояния',
+    description: 'Справочник состояний, боевых манёвров и базовых механик.',
+    href: '/pf1e/rules',
+    ready: false,
+  },
+];
+
+// Разделяем готовые разделы и планы на два разных списка
+const readySections = sections.filter((s) => s.ready);
+const wipSections = sections.filter((s) => !s.ready);
+---
+
+<BaseLayout title="Главная">
+  <div class="home-wrapper">
+    <header class="hero">
+      <div class="hero-left">
+        <span class="hero-kicker">Pathfinder 1e</span>
+        <h1>База знаний</h1>
+      </div>
+
+      <div class="system-tabs" role="navigation" aria-label="Выбор системы">
+        <span class="sys-tab active">PF1e</span>
+        <a href="/sf1e" class="sys-tab">SF1e</a>
+      </div>
+    </header>
+
+    <section class="section-block">
+      <h2 class="block-heading">Доступные разделы</h2>
+      <div class="sections-grid ready-grid">
+        {readySections.map((sec) => (
+          <a href={sec.href} class="section-card active">
+            <div class="card-top">
+              <h3>{sec.title}</h3>
+              {sec.count && <span class="badge count">{sec.count}</span>}
+            </div>
+            <p>{sec.description}</p>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    {wipSections.length > 0 && (
+      <section class="section-block wip-block">
+        <h2 class="block-heading">В разработке</h2>
+        <div class="sections-grid wip-grid">
+          {wipSections.map((sec) => (
+            <div class="section-card disabled">
+              <div class="card-top">
+                <h3>{sec.title}</h3>
+                <span class="badge wip">Скоро</span>
+              </div>
+              <p>{sec.description}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .home-wrapper {
+    width: 100%;
+  }
+
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+    padding: 0.9rem 1.15rem;
+    margin-bottom: 1.25rem;
+    background: linear-gradient(90deg, var(--accent-bg), transparent 55%), var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+  }
+
+  .hero-left {
+    display: flex;
+    align-items: baseline;
+    gap: 0.65rem;
+  }
+
+  .hero-kicker {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+  }
+
+  .hero h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  .hero p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+  }
+
+  .system-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 3px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  .sys-tab {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-muted);
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .sys-tab:hover:not(.active) {
+    background: var(--bg-card-hover);
+    color: var(--text-main);
+  }
+
+  .sys-tab.active {
+    background: var(--accent);
+    color: #ffffff;
+    cursor: default;
+  }
+
+  .section-block {
+    margin-bottom: 1.25rem;
+  }
+
+  .block-heading {
+    margin: 0 0 0.55rem 0;
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+  }
+
+  .sections-grid {
+    display: grid;
+    gap: 8px;
+  }
+
+  .ready-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .wip-grid {
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  }
+
+  .section-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 0.8rem 0.95rem;
+    text-decoration: none;
+    color: var(--text-main);
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .section-card.active {
+    border-left: 2px solid var(--accent-border);
+  }
+
+  .section-card.active:hover {
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+    background: var(--bg-card-hover);
+  }
+
+  .section-card.disabled {
+    background: transparent;
+    border-color: var(--border-subtle);
+    opacity: 0.58;
+    cursor: default;
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .section-card h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+  .section-card.active:hover h3 {
+    color: var(--accent);
+  }
+
+  .section-card p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+  }
+
+  .badge {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .badge.count {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+  }
+
+  .badge.wip {
+    background: var(--bg-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    font-weight: 500;
+  }
+</style>

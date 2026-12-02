@@ -1,0 +1,148 @@
+---
+import '../styles/global.css';
+import { conditions } from '../data/conditions';
+import { bonuses } from '../data/bonuses';
+import { abilities } from '../data/abilities';
+import { weaponProperties } from '../data/weaponProperties'; // <-- ДОБАВИТЬ
+
+interface Props {
+  title: string;
+  system?: 'pf1e' | 'sf1e';
+  section?: string; // Опционально: если когда-нибудь захочешь задать раздел вручную
+}
+
+const { title, system = 'pf1e', section } = Astro.props;
+const currentPath = Astro.url.pathname;
+const normalizedPath = currentPath.replace(/\/+$/, '') || '/';
+
+const navBySystem = {
+  pf1e: [
+    { label: 'Главная', href: '/pf1e', ready: false },
+    { label: 'Заклинания', href: '/pf1e/spells', ready: false },
+    { label: 'Черты', href: '/pf1e/feats', ready: false },
+    { label: 'Классы', href: '/pf1e/classes', ready: false },
+    { label: 'Архетипы', href: '/pf1e/archetypes', ready: false },
+    { label: 'Престиж-классы', href: '/pf1e/prestige-classes', ready: false },
+    { label: 'Расы', href: '/pf1e/races', ready: false },
+    { label: 'Бестиарий', href: '/pf1e/bestiary', ready: false },
+    { label: 'Снаряжение', href: '/pf1e/equipment', ready: false },
+    { label: 'Правила', href: '/pf1e/rules', ready: false },
+  ],
+  sf1e: [
+    { label: 'Главная', href: '/sf1e', ready: true },
+    { label: 'Заклинания', href: '/sf1e/spells', ready: true },
+    { label: 'Черты', href: '/sf1e/feats', ready: true },
+    { label: 'Классы', href: '/sf1e/classes', ready: true },
+    { label: 'Темы', href: '/sf1e/themes', ready: true },
+    { label: 'Расы', href: '/sf1e/races', ready: true },
+    { label: 'Бестиарий', href: '/sf1e/bestiary', ready: true },
+    { label: 'Снаряжение', href: '/sf1e/equipment', ready: true },
+    { label: 'Звездолёты', href: '/sf1e/starships', ready: false },
+  ],
+};
+
+const navItems = navBySystem[system];
+const logoText = system === 'sf1e' ? 'SF1e DB' : 'PF1e DB';
+const homeHref = system === 'sf1e' ? '/sf1e' : '/pf1e';
+
+function isActive(href: string) {
+  if (href === '/pf1e' || href === '/sf1e') return normalizedPath === href;
+  return normalizedPath === href || normalizedPath.startsWith(`${href}/`);
+}
+
+// Автоматически ищем раздел, внутри которого находится пользователь
+const activeNav = navItems.find(
+  (item) => item.href !== homeHref && isActive(item.href)
+);
+
+// Проверяем, находимся ли мы на самой странице списка (например, /sf1e/classes),
+// чтобы не выводить "Классы — Классы"
+const isSectionIndex = activeNav ? normalizedPath === activeNav.href : false;
+const sectionLabel = section ?? (!isSectionIndex && activeNav ? activeNav.label : null);
+const sectionHref = !section && activeNav ? activeNav.href : null;
+---
+
+<html lang="ru" data-system={system}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title} — База {system === 'sf1e' ? 'Starfinder 1e' : 'Pathfinder 1e'}</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href={homeHref} class="topbar-logo">{logoText}</a>
+        <span class="topbar-sep" aria-hidden="true">|</span>
+        <div class="topbar-location">
+          <span class="topbar-title">{title}</span>
+          {sectionLabel && (
+            <>
+              <span class="topbar-dash" aria-hidden="true">—</span>
+              {sectionHref ? (
+                <a href={sectionHref} class="topbar-section">{sectionLabel}</a>
+              ) : (
+                <span class="topbar-section">{sectionLabel}</span>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <div class="app-layout">
+      <aside class="sidebar">
+        <nav class="sidebar-nav">
+          {navItems.map((item) =>
+            item.ready ? (
+              <a
+                href={item.href}
+                class:list={['nav-item', { active: isActive(item.href) }]}
+              >
+                {item.label}
+              </a>
+            ) : (
+              <span class="nav-item disabled" title="Раздел в разработке">
+                {item.label}
+              </span>
+            )
+          )}
+        </nav>
+      </aside>
+
+      <main class="content-container">
+        <slot />
+      </main>
+    </div>
+
+    <div id="condition-tooltip" class="condition-tooltip"></div>
+    <script type="application/json" id="conditions-data" set:html={JSON.stringify(conditions)} />
+    <script id="bonuses-data" type="application/json" set:html={JSON.stringify(bonuses)} />
+    <script id="abilities-data" type="application/json" set:html={JSON.stringify(abilities)} />
+    <script id="weapon-properties-data" type="application/json" set:html={JSON.stringify(weaponProperties)} /> <!-- <-- ДОБАВИТЬ -->
+
+    <script>
+      import { initDiceRoller } from '../scripts/diceRoller';
+      import { initTooltips } from '../scripts/tooltips';
+
+      initDiceRoller();
+      initTooltips();
+
+    </script>
+
+    <script>
+      function wrapTables() {
+        document.querySelectorAll('.description table').forEach((table) => {
+          if (table.parentElement?.classList.contains('table-wrap')) return;
+          const wrap = document.createElement('div');
+          wrap.className = 'table-wrap';
+          table.before(wrap);
+          wrap.append(table);
+        });
+      }
+
+      wrapTables();
+      document.addEventListener('astro:page-load', wrapTables);
+    </script>
+
+  </body>
+</html>

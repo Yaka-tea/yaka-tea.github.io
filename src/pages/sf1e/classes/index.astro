@@ -1,0 +1,352 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawClasses = await getCollection('sfClasses');
+
+const classesData = rawClasses.map((c) => ({
+  id: c.id,
+  title: c.data.title,
+  originalTitle: c.data.originalTitle || '',
+  description: c.data.description || '',
+  image: c.data.image || '',
+  source: c.data.source || '',
+}));
+
+const allSources = [...new Set(classesData.map((c) => c.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Классы" system="sf1e">
+  <div class="classes-wrapper">
+    <div class="class-db-controls">
+      <input
+        type="text"
+        placeholder="Поиск класса (RU / EN)..."
+        class="class-search"
+        id="class-search"
+        autocomplete="off"
+      />
+
+      <select class="class-select" id="class-source-filter">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <button
+        type="button"
+        class="class-reset-btn"
+        id="reset-filters"
+        title="Сбросить все фильтры"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="class-counter" id="class-counter"></div>
+    <div class="class-db-grid" id="class-grid"></div>
+  </div>
+
+  <script type="application/json" id="classes-data" set:html={JSON.stringify(classesData)} />
+
+  <script>
+    const dataEl = document.getElementById('classes-data');
+    const allClasses = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+    const grid = document.getElementById('class-grid')!;
+    const counter = document.getElementById('class-counter')!;
+    const searchInput = document.getElementById('class-search') as HTMLInputElement;
+    const sourceFilter = document.getElementById('class-source-filter') as HTMLSelectElement;
+    const resetBtn = document.getElementById('reset-filters')!;
+
+    function escapeHtml(str: string): string {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selSource = sourceFilter.value;
+
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selSource));
+
+      const filtered = allClasses
+        .filter((c: any) => {
+          const searchMatch =
+            !q ||
+            c.title.toLowerCase().includes(q) ||
+            c.originalTitle.toLowerCase().includes(q) ||
+            c.description.toLowerCase().includes(q);
+          const sourceMatch = !selSource || c.source === selSource;
+          return searchMatch && sourceMatch;
+        })
+        .sort((a: any, b: any) => a.title.localeCompare(b.title, 'ru'));
+
+      counter.textContent =
+        filtered.length === allClasses.length
+          ? `Всего: ${allClasses.length}`
+          : `Найдено: ${filtered.length} из ${allClasses.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">По заданным фильтрам классы не найдены</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((c: any) => {
+          const safeTitle = escapeHtml(c.title);
+          const safeOrig = escapeHtml(c.originalTitle);
+          const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+          const safeSource = escapeHtml(c.source);
+          const safeDesc = escapeHtml(c.description);
+
+          const imageHtml = c.image
+            ? `<div class="class-image"><img src="${escapeHtml(c.image)}" alt="${safeTitle}" loading="lazy" /></div>`
+            : `<div class="class-image placeholder"><span>Нет фото</span></div>`;
+
+          return `
+            <a href="/sf1e/classes/${encodeURIComponent(c.id)}" class="class-card">
+              ${imageHtml}
+              <div class="class-info">
+                <span class="class-name" title="${tooltip}">${safeTitle}</span>
+                ${safeSource ? `<span class="class-source" title="${safeSource}">${safeSource}</span>` : ''}
+                ${safeDesc ? `<p class="class-desc">${safeDesc}</p>` : ''}
+              </div>
+            </a>
+          `;
+        })
+        .join('');
+    }
+
+    searchInput.addEventListener('input', render);
+    sourceFilter.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .classes-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .class-db-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .class-search,
+  .class-select,
+  .class-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .class-search {
+    flex: 2;
+    min-width: 200px;
+  }
+  .class-search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .class-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .class-search:hover,
+  .class-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .class-search:focus,
+  .class-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .class-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .class-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .class-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .class-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .class-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .class-db-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 8px;
+  }
+
+  .class-db-grid .empty-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .class-card {
+    display: flex;
+    align-items: stretch;
+    height: 88px;
+    padding-right: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--text-main);
+    overflow: hidden;
+    transition: border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
+  }
+  .class-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+
+  .class-image {
+    width: 86px;
+    height: 100%;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background: var(--bg-sidebar);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .class-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+  }
+  .class-card:hover .class-image img {
+    transform: scale(1.05);
+  }
+  .class-image.placeholder {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .class-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+
+  .class-name {
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--text-main);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .class-card:hover .class-name {
+    color: var(--accent);
+  }
+
+  .class-source {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .class-desc {
+    margin: 2px 0 0 0;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* === ВИЗУАЛЬНЫЕ ОВЕРРАЙДЫ ДЛЯ STARFINDER 1e === */
+  html[data-system="sf1e"] .class-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .class-image {
+    background: var(--bg-main);
+  }
+</style>

@@ -1,0 +1,556 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawCrystals = await getCollection('sfSolarianCrystals');
+
+// Разворачиваем каждую линейку кристаллов в плоский список тиров
+const crystalsData = rawCrystals.flatMap((c) =>
+  c.data.models.map((m) => ({
+    parentId: c.id,
+    parentTitle: c.data.title,
+    originalTitle: c.data.originalTitle || '',
+    source: c.data.source || '',
+    ...m,
+  }))
+);
+
+const allSources = [...new Set(crystalsData.map((c) => c.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Кристаллы оружия солариана" system="sf1e" section="Снаряжение">
+  <div class="crystals-wrapper">
+    <div class="crystal-controls">
+      <input
+        type="text"
+        id="crystal-search"
+        class="crystal-input"
+        placeholder="Поиск по названию, урону, криту, свойствам..."
+        autocomplete="off"
+      />
+
+      {allSources.length > 1 && (
+        <select id="crystal-source-filter" class="crystal-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <div class="crystal-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="crystal-level-min"
+          class="crystal-level-input"
+          placeholder="Ур. от"
+          min="0"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="crystal-level-max"
+          class="crystal-level-input"
+          placeholder="до"
+          min="0"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="crystal-reset" class="crystal-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="crystal-counter" id="crystal-counter"></div>
+    <div id="crystals-container"></div>
+  </div>
+
+  <script type="application/json" id="crystals-data" set:html={JSON.stringify(crystalsData)} />
+
+  <script>
+    const allCrystals = JSON.parse(document.getElementById('crystals-data')?.textContent || '[]');
+
+    const container = document.getElementById('crystals-container')!;
+    const counter = document.getElementById('crystal-counter')!;
+    const searchInput = document.getElementById('crystal-search') as HTMLInputElement;
+    const sourceFilter = document.getElementById('crystal-source-filter') as HTMLSelectElement | null;
+    const levelMinInput = document.getElementById('crystal-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('crystal-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('crystal-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatSpecial(str: unknown): string {
+      const val = str ? String(str) : '—';
+      return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selSource = sourceFilter?.value || '';
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      const filtered = allCrystals.filter((c: any) => {
+        const matchSearch =
+          !q ||
+          String(c.name ?? '').toLowerCase().includes(q) ||
+          String(c.originalName ?? '').toLowerCase().includes(q) ||
+          String(c.parentTitle ?? '').toLowerCase().includes(q) ||
+          String(c.originalTitle ?? '').toLowerCase().includes(q) ||
+          String(c.damage ?? '').toLowerCase().includes(q) ||
+          String(c.critical ?? '').toLowerCase().includes(q) ||
+          String(c.special ?? '').toLowerCase().includes(q);
+        const matchSource = !selSource || c.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = Number(c.level);
+          if (!Number.isFinite(itemLvl)) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allCrystals.length
+          ? `Всего: ${allCrystals.length}`
+          : `Найдено: ${filtered.length} из ${allCrystals.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="crystal-table-card"><div class="empty-msg">По заданным фильтрам кристаллы не найдены</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        const valA = Number.isFinite(Number(a[sortField])) ? Number(a[sortField]) : -1;
+        const valB = Number.isFinite(Number(b[sortField])) ? Number(b[sortField]) : -1;
+        if (valA !== valB) {
+          return sortDir === 'asc' ? valA - valB : valB - valA;
+        }
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      const rows = filtered
+        .map(
+          (c: any) => `
+            <tr data-href="/sf1e/equipment/solarian-crystals/${encodeURIComponent(c.parentId)}" class="crystal-row">
+              <td class="col-name">
+                <a href="/sf1e/equipment/solarian-crystals/${encodeURIComponent(c.parentId)}" class="crystal-name-link">${escapeHtml(c.name)}</a>
+              </td>
+              <td class="col-num">${escapeHtml(c.level)}</td>
+              <td class="col-num">${escapeHtml(c.price)}</td>
+              <td class="col-damage">${escapeHtml(c.damage)}</td>
+              <td class="col-crit">${formatSpecial(c.critical)}</td>
+              <td class="col-special">${formatSpecial(c.special)}</td>
+            </tr>
+          `
+        )
+        .join('');
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      container.innerHTML = `
+        <div class="crystal-table-card">
+          <div class="crystal-table-scroll">
+            <table class="crystal-table">
+              <thead>
+                <tr>
+                  <th>Кристалл</th>
+                  <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                    Ур. <span class="sort-arrow">${lvlArrow}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                    Цена <span class="sort-arrow">${priceArrow}</span>
+                  </th>
+                  <th>Доп. урон</th>
+                  <th>Крит</th>
+                  <th>Особое</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    sourceFilter?.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.crystal-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .crystals-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .crystal-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .crystal-input,
+  .crystal-select,
+  .crystal-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .crystal-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .crystal-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .crystal-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .crystal-input:hover,
+  .crystal-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .crystal-input:focus,
+  .crystal-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .crystal-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .crystal-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .crystal-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .crystal-level-input::-webkit-outer-spin-button,
+  .crystal-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .crystal-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .crystal-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .crystal-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .crystal-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .crystal-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .crystal-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .crystal-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .crystal-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .crystal-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .crystal-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .crystal-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .crystal-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .crystal-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .crystal-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .crystal-table th.th-center {
+    text-align: center;
+  }
+
+  .crystal-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .crystal-table th.th-sortable:hover,
+  .crystal-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .crystal-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .crystal-row {
+    cursor: pointer;
+  }
+
+  .crystal-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .crystal-row:last-child td {
+    border-bottom: none;
+  }
+
+  .crystal-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .crystal-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .crystal-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 220px;
+  }
+
+  .crystal-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .crystal-row:hover .crystal-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-damage {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .col-crit,
+  .col-special {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .crystal-table .col-crit a,
+  .crystal-table .col-special a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .crystal-table .col-crit a:hover,
+  .crystal-table .col-special a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+
+  html[data-system="sf1e"] .crystal-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .crystal-table th {
+    background: var(--bg-main);
+  }
+</style>

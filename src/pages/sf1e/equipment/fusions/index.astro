@@ -1,0 +1,618 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawFusions = await getCollection('sfFusions');
+
+const fusionsData = rawFusions.map((f) => ({
+  id: f.id,
+  title: f.data.title,
+  originalTitle: f.data.originalTitle || '',
+  level: f.data.level,
+  restrictions: f.data.restrictions || '',
+  shortDescription: f.data.shortDescription || '',
+  source: f.data.source || '',
+}));
+
+const allSources = [...new Set(fusionsData.map((f) => f.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Слияния оружия" system="sf1e" section="Снаряжение">
+  <div class="fusions-wrapper">
+    <div class="fusion-controls">
+      <input
+        type="text"
+        id="fusion-search"
+        class="fusion-input"
+        placeholder="Поиск по названию, эффекту, ограничениям..."
+        autocomplete="off"
+      />
+
+      {allSources.length > 1 && (
+        <select id="fusion-source-filter" class="fusion-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <select id="fusion-weapon-level" class="fusion-select" title="Рассчитать цену для оружия выбранного уровня">
+        <option value="">Цена: по ур. слияния</option>
+        {Array.from({ length: 20 }, (_, i) => i + 1).map((lvl) => (
+          <option value={lvl}>Оружие {lvl} ур.</option>
+        ))}
+      </select>
+
+      <div class="fusion-level-range" title="Фильтр по уровню слияния">
+        <input
+          type="number"
+          id="fusion-level-min"
+          class="fusion-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="fusion-level-max"
+          class="fusion-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="fusion-reset" class="fusion-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="fusion-counter" id="fusion-counter"></div>
+    <div id="fusions-container"></div>
+  </div>
+
+  <script type="application/json" id="fusions-data" set:html={JSON.stringify(fusionsData)} />
+
+  <script>
+    const allFusions = JSON.parse(document.getElementById('fusions-data')?.textContent || '[]');
+
+    const container = document.getElementById('fusions-container')!;
+    const counter = document.getElementById('fusion-counter')!;
+    const searchInput = document.getElementById('fusion-search') as HTMLInputElement;
+    const sourceFilter = document.getElementById('fusion-source-filter') as HTMLSelectElement | null;
+    const weaponLevelSelect = document.getElementById('fusion-weapon-level') as HTMLSelectElement;
+    const levelMinInput = document.getElementById('fusion-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('fusion-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('fusion-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    // Таблица 7–13: Цены слияний оружия (ключ — уровень предмета оружия)
+    const FUSION_PRICES: Record<number, number> = {
+      1: 120,
+      2: 360,
+      3: 440,
+      4: 680,
+      5: 720,
+      6: 1040,
+      7: 1560,
+      8: 2300,
+      9: 2600,
+      10: 3580,
+      11: 4880,
+      12: 6920,
+      13: 9760,
+      14: 11700,
+      15: 17800,
+      16: 27000,
+      17: 40500,
+      18: 60300,
+      19: 90000,
+      20: 135000,
+    };
+
+    // Возвращает числовую цену для сортировки (или -1, если слияние не подходит к оружию)
+    function getPriceValue(fusionLevel: number, weaponLevel: number | null): number {
+      if (weaponLevel !== null) {
+        if (fusionLevel > weaponLevel) return -1;
+        return FUSION_PRICES[weaponLevel] ?? -1;
+      }
+      return FUSION_PRICES[fusionLevel] ?? -1;
+    }
+
+    function formatPrice(fusionLevel: number, weaponLevel: number | null): string {
+      const price = getPriceValue(fusionLevel, weaponLevel);
+      if (price < 0) return '—';
+      return weaponLevel !== null ? price.toLocaleString('ru-RU') : `от ${price.toLocaleString('ru-RU')}`;
+    }
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatSpecial(str: unknown): string {
+      const val = str ? String(str) : '—';
+      return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selSource = sourceFilter?.value || '';
+      const weaponLvl = weaponLevelSelect.value !== '' ? Number(weaponLevelSelect.value) : null;
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      weaponLevelSelect.classList.toggle('has-value', weaponLvl !== null);
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selSource || weaponLvl !== null || minLvl !== null || maxLvl !== null)
+      );
+
+      const filtered = allFusions.filter((f: any) => {
+        const matchSearch =
+          !q ||
+          String(f.title ?? '').toLowerCase().includes(q) ||
+          String(f.originalTitle ?? '').toLowerCase().includes(q) ||
+          String(f.shortDescription ?? '').toLowerCase().includes(q) ||
+          String(f.restrictions ?? '').toLowerCase().includes(q);
+        const matchSource = !selSource || f.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null && f.level < minLvl) matchLevel = false;
+        if (maxLvl !== null && f.level > maxLvl) matchLevel = false;
+
+        return matchSearch && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allFusions.length
+          ? `Всего: ${allFusions.length}`
+          : `Найдено: ${filtered.length} из ${allFusions.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="fusion-table-card"><div class="empty-msg">По заданным фильтрам слияния не найдены</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        if (sortField === 'price') {
+          const priceA = getPriceValue(a.level, weaponLvl);
+          const priceB = getPriceValue(b.level, weaponLvl);
+          if (priceA !== priceB) {
+            return sortDir === 'asc' ? priceA - priceB : priceB - priceA;
+          }
+        } else {
+          if (a.level !== b.level) {
+            return sortDir === 'asc' ? a.level - b.level : b.level - a.level;
+          }
+        }
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      const rows = filtered
+        .map((f: any) => {
+          const isTooHigh = weaponLvl !== null && f.level > weaponLvl;
+          const priceText = formatPrice(f.level, weaponLvl);
+          const priceTitle = isTooHigh
+            ? `Требуется оружие минимум ${f.level} ур.`
+            : weaponLvl !== null
+              ? `Цена для оружия ${weaponLvl} ур.`
+              : `Минимальная цена (для оружия ${f.level} ур.)`;
+
+          return `
+            <tr data-href="/sf1e/equipment/fusions/${encodeURIComponent(f.id)}" class="fusion-row ${isTooHigh ? 'is-incompatible' : ''}">
+              <td class="col-name">
+                <a href="/sf1e/equipment/fusions/${encodeURIComponent(f.id)}" class="fusion-name-link">${escapeHtml(f.title)}</a>
+              </td>
+              <td class="col-num">${escapeHtml(f.level)}</td>
+              <td class="col-num" title="${priceTitle}">${priceText}</td>
+              <td class="col-restrictions">${f.restrictions ? escapeHtml(f.restrictions) : '—'}</td>
+              <td class="col-desc">${formatSpecial(f.shortDescription)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      container.innerHTML = `
+        <div class="fusion-table-card">
+          <div class="fusion-table-scroll">
+            <table class="fusion-table">
+              <thead>
+                <tr>
+                  <th>Слияние</th>
+                  <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                    Ур. <span class="sort-arrow">${lvlArrow}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                    Цена <span class="sort-arrow">${priceArrow}</span>
+                  </th>
+                  <th>Ограничения</th>
+                  <th>Эффект</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    sourceFilter?.addEventListener('change', render);
+    weaponLevelSelect.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      weaponLevelSelect.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.fusion-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .fusions-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .fusion-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .fusion-input,
+  .fusion-select,
+  .fusion-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .fusion-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .fusion-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .fusion-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .fusion-input:hover,
+  .fusion-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .fusion-input:focus,
+  .fusion-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .fusion-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .fusion-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .fusion-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .fusion-level-input::-webkit-outer-spin-button,
+  .fusion-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .fusion-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .fusion-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .fusion-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .fusion-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .fusion-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .fusion-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .fusion-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .fusion-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .fusion-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .fusion-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .fusion-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .fusion-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .fusion-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .fusion-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .fusion-table th.th-center {
+    text-align: center;
+  }
+
+  .fusion-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .fusion-table th.th-sortable:hover,
+  .fusion-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .fusion-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .fusion-row {
+    cursor: pointer;
+  }
+
+  .fusion-row.is-incompatible {
+    opacity: 0.45;
+  }
+
+  .fusion-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .fusion-row:last-child td {
+    border-bottom: none;
+  }
+
+  .fusion-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .fusion-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .fusion-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 170px;
+    white-space: nowrap;
+  }
+
+  .fusion-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .fusion-row:hover .fusion-name-link {
+    color: var(--accent);
+  }
+
+  .fusion-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-restrictions {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    min-width: 150px;
+  }
+
+  .col-desc {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .fusion-table .col-desc a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .fusion-table .col-desc a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+
+  html[data-system="sf1e"] .fusion-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .fusion-table th {
+    background: var(--bg-main);
+  }
+</style>

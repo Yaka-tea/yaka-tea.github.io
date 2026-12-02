@@ -1,0 +1,309 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { normalizeSchool } from '../../../utils/schools';
+
+export async function getStaticPaths() {
+  const spells = await getCollection('sfSpells');
+  return spells.map((spell) => ({
+    params: { id: spell.id },
+    props: { spell },
+  }));
+}
+
+const { spell } = Astro.props;
+const { data } = spell;
+const { Content } = await render(spell);
+
+const school = normalizeSchool(data.school);
+const levelEntries = Object.entries(data.levels);
+const descriptors = data.descriptors ?? [];
+
+const saveMap: Record<string, string> = {
+  'Стойкость': 'С',
+  'Реакция': 'Р',
+  'Воля': 'В',
+};
+const saveKey = saveMap[data.savingThrow.type] || null;
+const savingThrowText = data.savingThrow.effect
+  ? `${data.savingThrow.type} (${data.savingThrow.effect})`
+  : data.savingThrow.type;
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Заклинания">
+  <div class="detail-page">
+    <article class="detail-card spell-detail-card" data-school={school.key}>
+      <header class="spell-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && (
+              <span class="original-title"> ({data.originalTitle})</span>
+            )}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <span class="meta-pill meta-pill--school" data-school={school.key}>
+            <span class="school-icon" data-school={school.key} aria-hidden="true"></span>
+            <span>{school.label}</span>
+          </span>
+          {descriptors.map((desc) => (
+            <span class="meta-pill">{desc}</span>
+          ))}
+        </div>
+      </header>
+
+      <dl class="spell-params" aria-label="Параметры заклинания">
+        <div class="param-item">
+          <dt>Время сотворения</dt>
+          <dd>{data.castingTime}</dd>
+        </div>
+        <div class="param-item">
+          <dt>Дистанция</dt>
+          <dd>{data.range}</dd>
+        </div>
+        <div class="param-item">
+          <dt>Цель / Область</dt>
+          <dd>{data.targetOrArea}</dd>
+        </div>
+        <div class="param-item">
+          <dt>Длительность</dt>
+          <dd>
+            {data.duration}
+            {data.dismissible && (
+              <abbr class="dismissible-tag" title="Отменяемое">(О)</abbr>
+            )}
+          </dd>
+        </div>
+        <div class="param-item">
+          <dt>Испытание</dt>
+          <dd>
+            {saveKey ? (
+              <span class="inline-badge save" data-save={saveKey}>{savingThrowText}</span>
+            ) : (
+              <span class="muted-val">{savingThrowText}</span>
+            )}
+          </dd>
+        </div>
+        <div class="param-item">
+          <dt>Устойчивость к магии</dt>
+          <dd>
+            {data.spellResistance ? (
+              <span class="inline-badge sr">Да</span>
+            ) : (
+              <span class="muted-val">Нет</span>
+            )}
+          </dd>
+        </div>
+        {levelEntries.length > 0 && (
+          <div class="param-item param-item--full">
+            <dt>Классы</dt>
+            <dd class="classes-list">
+              {levelEntries.map(([className, level], idx) => (
+                <>
+                  {idx > 0 && ', '}
+                  <span class="class-entry">
+                    {className} <span class="class-lvl">{level}</span>
+                  </span>
+                </>
+              ))}
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  /* Верхняя акцентная полоска карточки в цвет школы магии */
+  :global(html[data-system="sf1e"]) .detail-card.spell-detail-card[data-school] {
+    border-top-color: var(--school-color, var(--accent));
+  }
+
+  /* === ШАПКА (1 в 1 с чертами, классами и оружием) === */
+  .spell-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  /* Пилюли школы и дескрипторов (как на странице оружия) */
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: var(--radius-sm);
+  }
+
+  .meta-pill--school {
+    color: var(--text-main);
+    font-weight: 600;
+    border-left: 3px solid var(--school-color, var(--accent));
+  }
+
+  .meta-pill--school .school-icon {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* === БЛОК ПАРАМЕТРОВ (компактная сетка датапада) === */
+  .spell-params {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    margin: 0 0 1.15rem 0;
+    background: var(--bg-inset, var(--bg-sidebar));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .param-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  /* Убираем правую границу у второй колонки */
+  .param-item:nth-child(2n),
+  .param-item--full {
+    border-right: none;
+  }
+
+  .param-item--full {
+    grid-column: 1 / -1;
+    border-bottom: none;
+    background: var(--bg-sidebar);
+  }
+
+  .param-item dt {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+
+  .param-item dd {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.38;
+    color: var(--text-main);
+  }
+
+  .class-entry {
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .class-lvl {
+    font-family: var(--font-mono);
+    font-size: 0.84em;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .muted-val {
+    color: var(--text-muted);
+  }
+
+  .dismissible-tag {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
+    padding: 0 5px;
+    margin-left: 5px;
+    text-decoration: none;
+    cursor: help;
+  }
+
+  .inline-badge {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 0 6px;
+    border-radius: var(--radius-sm);
+  }
+  .inline-badge.save[data-save="С"] { background: var(--save-fort-bg); color: var(--save-fort); }
+  .inline-badge.save[data-save="Р"] { background: var(--save-ref-bg);  color: var(--save-ref); }
+  .inline-badge.save[data-save="В"] { background: var(--save-will-bg); color: var(--save-will); }
+  .inline-badge.sr                  { background: var(--flag-sr-bg);   color: var(--flag-sr); }
+
+  @media (max-width: 640px) {
+    .spell-params {
+      grid-template-columns: 1fr;
+    }
+
+    .param-item {
+      border-right: none;
+    }
+  }
+</style>

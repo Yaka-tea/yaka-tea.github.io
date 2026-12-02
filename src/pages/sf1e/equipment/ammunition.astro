@@ -1,0 +1,625 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { AMMUNITION_LIST, AMMO_GROUP_ORDER } from '../../../data/sf1e/ammunition';
+
+// Собираем только те группы и источники, которые реально есть в данных
+const presentGroups = [
+  ...AMMO_GROUP_ORDER.filter((g) => AMMUNITION_LIST.some((a) => a.group === g)),
+  ...[...new Set(AMMUNITION_LIST.map((a) => a.group))].filter((g) => !AMMO_GROUP_ORDER.includes(g)),
+];
+
+const allSources = [...new Set(AMMUNITION_LIST.map((a) => a.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Боеприпасы" system="sf1e" section="Снаряжение">
+  <div class="ammo-wrapper">
+    <div class="ammo-controls">
+      <input
+        type="text"
+        id="ammo-search"
+        class="ammo-input"
+        placeholder="Поиск по названию, свойствам..."
+        autocomplete="off"
+      />
+
+      {presentGroups.length > 1 && (
+        <select id="ammo-group-filter" class="ammo-select">
+          <option value="">Все группы</option>
+          {presentGroups.map((g) => <option value={g}>{g}</option>)}
+        </select>
+      )}
+
+      {allSources.length > 1 && (
+        <select id="ammo-source-filter" class="ammo-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <div class="ammo-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="ammo-level-min"
+          class="ammo-level-input"
+          placeholder="Ур. от"
+          min="0"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="ammo-level-max"
+          class="ammo-level-input"
+          placeholder="до"
+          min="0"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="ammo-reset" class="ammo-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="ammo-counter" id="ammo-counter"></div>
+    <div id="ammo-container"></div>
+  </div>
+
+  <script type="application/json" id="ammo-data" set:html={JSON.stringify(AMMUNITION_LIST)} />
+  <script type="application/json" id="ammo-group-order" set:html={JSON.stringify(AMMO_GROUP_ORDER)} />
+
+  <script>
+    const allAmmo = JSON.parse(document.getElementById('ammo-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(document.getElementById('ammo-group-order')?.textContent || '[]');
+
+    const container = document.getElementById('ammo-container')!;
+    const counter = document.getElementById('ammo-counter')!;
+    const searchInput = document.getElementById('ammo-search') as HTMLInputElement;
+    const groupFilter = document.getElementById('ammo-group-filter') as HTMLSelectElement | null;
+    const sourceFilter = document.getElementById('ammo-source-filter') as HTMLSelectElement | null;
+    const levelMinInput = document.getElementById('ammo-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('ammo-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('ammo-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatSpecial(str: unknown): string {
+      const val = str ? String(str) : '—';
+      return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selGroup = groupFilter?.value || '';
+      const selSource = sourceFilter?.value || '';
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      groupFilter?.classList.toggle('has-value', Boolean(selGroup));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selGroup || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      // 1. Фильтрация
+      const filtered = allAmmo.filter((a: any) => {
+        const matchSearch =
+          !q ||
+          String(a.name ?? '').toLowerCase().includes(q) ||
+          String(a.originalName ?? '').toLowerCase().includes(q) ||
+          String(a.special ?? '').toLowerCase().includes(q) ||
+          String(a.note ?? '').toLowerCase().includes(q);
+        const matchGroup = !selGroup || a.group === selGroup;
+        const matchSource = !selSource || a.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = Number(a.level);
+          if (!Number.isFinite(itemLvl)) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchGroup && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allAmmo.length
+          ? `Всего: ${allAmmo.length}`
+          : `Найдено: ${filtered.length} из ${allAmmo.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="ammo-table-card"><div class="empty-msg">По заданным фильтрам боеприпасы не найдены</div></div>';
+        return;
+      }
+
+      // 2. Группировка
+      const grouped = new Map<string, any[]>();
+      for (const a of filtered) {
+        if (!grouped.has(a.group)) grouped.set(a.group, []);
+        grouped.get(a.group)!.push(a);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      // 3. Рендер секций
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+
+        items.sort((a, b) => {
+          const valA = Number.isFinite(Number(a[sortField])) ? Number(a[sortField]) : -1;
+          const valB = Number.isFinite(Number(b[sortField])) ? Number(b[sortField]) : -1;
+          if (valA !== valB) {
+            return sortDir === 'asc' ? valA - valB : valB - valA;
+          }
+          return a.name.localeCompare(b.name, 'ru');
+        });
+
+        const rows = items
+          .map(
+            (a) => `
+              <tr class="ammo-row">
+                <td class="col-name">
+                  <span class="ammo-name">${escapeHtml(a.name)}</span>
+                  ${a.note ? `<span class="ammo-note">${formatSpecial(a.note)}</span>` : ''}
+                </td>
+                <td class="col-num">${escapeHtml(a.level)}</td>
+                <td class="col-num">${escapeHtml(a.price)}</td>
+                <td class="col-num">${escapeHtml(a.charges)}</td>
+                <td class="col-num">${escapeHtml(a.bulk)}</td>
+                <td class="col-special">${formatSpecial(a.special)}</td>
+              </tr>
+            `
+          )
+          .join('');
+
+        const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+        const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+        html += `
+          <section class="ammo-group">
+            <div class="ammo-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="ammo-table-card">
+              <div class="ammo-table-scroll">
+                <table class="ammo-table">
+                  <thead>
+                    <tr>
+                      <th>Боеприпасы</th>
+                      <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                        Ур. <span class="sort-arrow">${lvlArrow}</span>
+                      </th>
+                      <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                        Цена <span class="sort-arrow">${priceArrow}</span>
+                      </th>
+                      <th class="th-center">Заряды / Патроны</th>
+                      <th class="th-center">Вес</th>
+                      <th>Особое</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    groupFilter?.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      if (groupFilter) groupFilter.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    // Сортировка по клику на заголовки «Ур.» и «Цена»
+    container.addEventListener('click', (event) => {
+      const sortHeader = (event.target as HTMLElement).closest('th.th-sortable') as HTMLElement | null;
+      if (!sortHeader) return;
+
+      const field = sortHeader.dataset.sort as 'level' | 'price';
+      if (sortField === field) {
+        sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortField = field;
+        sortDir = 'asc';
+      }
+      render();
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .ammo-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* === ПАНЕЛЬ ФИЛЬТРОВ === */
+  .ammo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .ammo-input,
+  .ammo-select,
+  .ammo-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .ammo-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .ammo-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .ammo-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .ammo-input:hover,
+  .ammo-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .ammo-input:focus,
+  .ammo-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .ammo-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* === ДИАПАЗОН УРОВНЕЙ === */
+  .ammo-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .ammo-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .ammo-level-input::-webkit-outer-spin-button,
+  .ammo-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .ammo-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .ammo-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .ammo-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .ammo-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .ammo-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .ammo-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .ammo-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .ammo-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* === РАЗДЕЛИТЕЛЬ ГРУПП === */
+  .ammo-group {
+    margin-bottom: 1.25rem;
+  }
+  .ammo-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .ammo-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .ammo-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .ammo-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .ammo-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  /* === КАРТОЧКА-ТАБЛИЦА === */
+  .ammo-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .ammo-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .ammo-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .ammo-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .ammo-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .ammo-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .ammo-table th.th-center {
+    text-align: center;
+  }
+
+  .ammo-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .ammo-table th.th-sortable:hover,
+  .ammo-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .ammo-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .ammo-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .ammo-row:last-child td {
+    border-bottom: none;
+  }
+
+  .ammo-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .ammo-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .ammo-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 220px;
+  }
+
+  .ammo-name {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    line-height: 1.25;
+  }
+
+  .ammo-note {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    line-height: 1.3;
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-special {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .ammo-table .col-special a,
+  .ammo-table .ammo-note a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .ammo-table .col-special a:hover,
+  .ammo-table .ammo-note a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+
+  /* === ВИЗУАЛЬНЫЕ ОВЕРРАЙДЫ ДЛЯ STARFINDER 1e === */
+  html[data-system="sf1e"] .ammo-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .ammo-table th,
+  html[data-system="sf1e"] .ammo-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .ammo-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

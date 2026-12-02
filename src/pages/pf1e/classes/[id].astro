@@ -1,0 +1,90 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const classes = await getCollection('classes');
+  return classes.map((cls) => ({
+    params: { id: cls.id },
+    props: { cls },
+  }));
+}
+
+const { cls } = Astro.props;
+const { data } = cls;
+const { Content } = await render(cls);
+---
+
+<BaseLayout title={data.title}>
+  <div class="detail-page">
+    <nav class="breadcrumb">
+      <a href="/pf1e/classes" class="back-link">← К списку классов</a>
+    </nav>
+
+    <article class="detail-card">
+      <header class="class-detail-header">
+        {data.image && (
+          <img src={data.image} alt={data.title} class="class-detail-avatar" />
+        )}
+        <div class="class-detail-meta">
+          <h1>
+            {data.title}
+            {data.originalTitle && (
+              <span class="original-title"> ({data.originalTitle})</span>
+            )}
+          </h1>
+          {data.description && <p class="class-lead">{data.description}</p>}
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+
+      <footer class="detail-footer">
+        <span>Источник: {data.source}</span>
+      </footer>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .class-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .class-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+  .class-detail-meta {
+    flex: 1;
+    min-width: 220px;
+  }
+  h1 {
+    margin: 0 0 0.3rem 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .class-lead {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+</style>

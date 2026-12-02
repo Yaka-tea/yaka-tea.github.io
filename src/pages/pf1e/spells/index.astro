@@ -1,0 +1,928 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { ALL_SCHOOLS, normalizeSchool } from '../../../utils/schools';
+
+const rawSpells = await getCollection('spells');
+
+const spellsData = rawSpells.map((s) => {
+  const school = normalizeSchool(s.data.school);
+  return {
+    id: s.id,
+    title: s.data.title,
+    originalTitle: s.data.originalTitle ?? '',
+    schoolKey: school.key,
+    schoolLabel: school.label,
+    levels: s.data.levels,
+    components: s.data.components,
+    saveType: s.data.savingThrow.type,
+    sr: s.data.spellResistance,
+    source: s.data.source,
+  };
+});
+
+const allClasses = [...new Set(spellsData.flatMap((s) => Object.keys(s.levels)))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+const allSources = [...new Set(spellsData.map((s) => s.source))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+
+const allLevels = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+const allSaves = [
+  { val: 'Стойкость', label: 'С (Стойкость)' },
+  { val: 'Реакция', label: 'Р (Реакция)' },
+  { val: 'Воля', label: 'В (Воля)' },
+  { val: 'Нет', label: 'Без испытания' },
+];
+---
+
+<BaseLayout title="Заклинания">
+  <div class="hub-wrapper">
+    <!-- 1. Панель фильтров -->
+    <div class="spell-db-controls">
+      <div class="search-wrap">
+        <input
+          type="text"
+          placeholder="Поиск заклинания (RU / EN)..."
+          class="spell-search"
+          id="spell-search"
+          autocomplete="off"
+        />
+      </div>
+
+      <select class="spell-filter-class" id="class-filter">
+        <option value="">Все классы</option>
+        {allClasses.map((cls) => <option value={cls}>{cls}</option>)}
+      </select>
+
+      <div class="multi-select-container" id="level-multi">
+        <button type="button" class="multi-select-btn">Круг</button>
+        <div class="multi-select-content">
+          {allLevels.map((l) => (
+            <label>
+              <input type="checkbox" value={l} />
+              <span>{l === 0 ? '0 круг (Фокусы)' : `${l} круг`}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div class="multi-select-container" id="school-multi">
+        <button type="button" class="multi-select-btn">Школа</button>
+        <div class="multi-select-content">
+          {ALL_SCHOOLS.map((s) => (
+            <label>
+              <input type="checkbox" value={s.key} />
+              <span class="school-icon" data-school={s.key} aria-hidden="true"></span>
+              <span>{s.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div class="multi-select-container" id="save-multi">
+        <button type="button" class="multi-select-btn">Испытание</button>
+        <div class="multi-select-content">
+          {allSaves.map((sv) => (
+            <label>
+              <input type="checkbox" value={sv.val} />
+              <span>{sv.label}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div class="multi-select-container" id="source-multi">
+        <button type="button" class="multi-select-btn">Источник</button>
+        <div class="multi-select-content align-right">
+          {allSources.map((src) => (
+            <label>
+              <input type="checkbox" value={src} />
+              <span>{src}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <button type="button" class="reset-btn" id="reset-filters" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <!-- 2. Режимы группировки + счётчик -->
+    <div class="toolbar-row">
+      <div class="spell-db-sort" role="tablist" aria-label="Группировка">
+        <button type="button" data-mode="flat" class="active">Без групп</button>
+        <button type="button" data-mode="alpha">А–Я</button>
+        <button type="button" data-mode="level">По кругу</button>
+        <button type="button" data-mode="school">По школе</button>
+      </div>
+      <div class="spell-count" id="spell-count"></div>
+    </div>
+
+    <!-- 3. Рабочий лист -->
+    <div class="spell-sheet">
+      <div class="spell-legend">
+        <div class="legend-row">
+          <span class="legend-item"><code class="legend-lvl">[2]</code> круг</span>
+          <span class="legend-item"><code class="legend-comp">ВСМ</code> компоненты</span>
+          <span class="legend-item"><span class="flag save" data-save="С">С</span> Стойкость</span>
+          <span class="legend-item"><span class="flag save" data-save="Р">Р</span> Реакция</span>
+          <span class="legend-item"><span class="flag save" data-save="В">В</span> Воля</span>
+          <span class="legend-item"><span class="flag sr">УМ</span> Устойчивость к магии</span>
+        </div>
+        <div class="legend-row schools-legend">
+          {ALL_SCHOOLS.map((school) => (
+            <span class="legend-school-item">
+              <span class="school-icon" data-school={school.key} aria-hidden="true"></span>
+              <span>{school.label}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div class="spell-db-grid" id="spell-grid"></div>
+    </div>
+  </div>
+
+  <script type="application/json" id="spells-data" set:html={JSON.stringify(spellsData)} />
+
+  <script>
+    const STORAGE_KEY = 'pf1e_spells_filters_v2';
+
+    const dataEl = document.getElementById('spells-data');
+    const allSpells = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+    const grid = document.getElementById('spell-grid')!;
+    const countEl = document.getElementById('spell-count')!;
+    const searchInput = document.getElementById('spell-search') as HTMLInputElement;
+    const classFilter = document.getElementById('class-filter') as HTMLSelectElement;
+    const resetBtn = document.getElementById('reset-filters')!;
+    const sortButtons = document.querySelectorAll('.spell-db-sort button');
+
+    let sortMode = 'flat';
+
+    function escapeHtml(str: string): string {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getSpellLevels(spell: any, selectedClass: string): number[] {
+      if (selectedClass && spell.levels[selectedClass] !== undefined) {
+        return [spell.levels[selectedClass]];
+      }
+      return [...new Set(Object.values(spell.levels) as number[])].sort((a, b) => a - b);
+    }
+
+    function formatLevelBadge(levels: number[]): string {
+      if (!levels.length) return '[?]';
+      if (levels.length === 1) return `[${levels[0]}]`;
+      return `[${levels[0]}–${levels[levels.length - 1]}]`;
+    }
+
+    function formatComponentsTooltip(c: any): string {
+      const parts: string[] = [];
+      if (c.v) parts.push('Вербальный (В)');
+      if (c.s) parts.push('Соматический (С)');
+      if (c.m) parts.push('Материальный (М)');
+      if (c.f) parts.push('Фокус (Ф)');
+      if (c.df) parts.push('Сакральный фокус (СФ)');
+      return parts.length ? `Компоненты: ${parts.join(', ')}` : 'Без компонентов';
+    }
+
+    function renderComponents(c: any): string {
+      return (
+        `<span class="comp-slot ${c.v ? 'on' : 'off'}">В</span>` +
+        `<span class="comp-slot ${c.s ? 'on' : 'off'}">С</span>` +
+        `<span class="comp-slot ${c.m ? 'on' : 'off'}">М</span>`
+      );
+    }
+
+    function renderFlags(spell: any): string {
+      let res = '';
+      const saveMap: Record<string, string> = {
+        'Стойкость': 'С',
+        'Реакция': 'Р',
+        'Воля': 'В',
+      };
+      const shortSave = saveMap[spell.saveType];
+      if (shortSave) {
+        res += `<span class="flag save" data-save="${shortSave}" title="Испытание: ${escapeHtml(spell.saveType)}">${shortSave}</span>`;
+      }
+      if (spell.sr) {
+        res += `<span class="flag sr" title="Устойчивость к магии">УМ</span>`;
+      }
+      return res;
+    }
+
+    function renderTile(spell: any, selectedClass: string): string {
+      const lvls = getSpellLevels(spell, selectedClass);
+      const safeTitle = escapeHtml(spell.title);
+      const safeOrig = escapeHtml(spell.originalTitle);
+      const safeKey = escapeHtml(spell.schoolKey);
+      const safeLabel = escapeHtml(spell.schoolLabel);
+      const nameTooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+
+      return `
+        <a href="/pf1e/spells/${encodeURIComponent(spell.id)}" class="spell-tile" data-school="${safeKey}">
+          <span class="school-icon" title="Школа: ${safeLabel}" aria-hidden="true"></span>
+          <span class="spell-name" title="${nameTooltip}">${safeTitle}</span>
+          <div class="spell-meta-right">
+            <div class="spell-flags">${renderFlags(spell)}</div>
+            <span class="spell-components" title="${escapeHtml(formatComponentsTooltip(spell.components))}">${renderComponents(spell.components)}</span>
+            <span class="spell-level" title="Круг заклинания">${formatLevelBadge(lvls)}</span>
+          </div>
+        </a>
+      `;
+    }
+
+    function renderDivider(title: string, count: number, schoolKey = ''): string {
+      const icon = schoolKey
+        ? `<span class="school-icon" data-school="${escapeHtml(schoolKey)}" aria-hidden="true"></span>`
+        : '';
+      return `
+        <div class="spell-divider">
+          <div class="divider-title">${icon}<span>${escapeHtml(title)}</span></div>
+          <span class="divider-line"></span>
+          <span class="divider-count">${count}</span>
+        </div>
+      `;
+    }
+
+    function getChecked(containerId: string): string[] {
+      return Array.from(document.querySelectorAll(`#${containerId} input:checked`))
+        .map((el) => (el as HTMLInputElement).value);
+    }
+
+    function setChecked(containerId: string, values: string[]) {
+      const set = new Set(values);
+      document.querySelectorAll(`#${containerId} input`).forEach((el) => {
+        const input = el as HTMLInputElement;
+        input.checked = set.has(input.value);
+      });
+    }
+
+    function updateMultiBtn(containerId: string, baseLabel: string, count: number) {
+      const btn = document.querySelector(`#${containerId} .multi-select-btn`)!;
+      btn.textContent = count ? `${baseLabel} (${count})` : baseLabel;
+      btn.classList.toggle('has-value', count > 0);
+    }
+
+    function saveState() {
+      try {
+        const state = {
+          q: searchInput.value,
+          cls: classFilter.value,
+          levels: getChecked('level-multi'),
+          schools: getChecked('school-multi'),
+          saves: getChecked('save-multi'),
+          sources: getChecked('source-multi'),
+          mode: sortMode,
+        };
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
+
+    function loadState() {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const state = JSON.parse(raw);
+        if (typeof state.q === 'string') searchInput.value = state.q;
+        if (typeof state.cls === 'string') classFilter.value = state.cls;
+        if (Array.isArray(state.levels)) setChecked('level-multi', state.levels);
+        if (Array.isArray(state.schools)) setChecked('school-multi', state.schools);
+        if (Array.isArray(state.saves)) setChecked('save-multi', state.saves);
+        if (Array.isArray(state.sources)) setChecked('source-multi', state.sources);
+        if (typeof state.mode === 'string') {
+          sortMode = state.mode;
+          sortButtons.forEach((b) => {
+            b.classList.toggle('active', (b as HTMLElement).dataset.mode === sortMode);
+          });
+        }
+      } catch {}
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selClass = classFilter.value;
+      const selLevels = getChecked('level-multi').map(Number);
+      const selSchools = getChecked('school-multi');
+      const selSaves = getChecked('save-multi');
+      const selSources = getChecked('source-multi');
+
+      saveState();
+
+      updateMultiBtn('level-multi', 'Круг', selLevels.length);
+      updateMultiBtn('school-multi', 'Школа', selSchools.length);
+      updateMultiBtn('save-multi', 'Испытание', selSaves.length);
+      updateMultiBtn('source-multi', 'Источник', selSources.length);
+      classFilter.classList.toggle('has-value', Boolean(selClass));
+
+      const hasAnyFilter = Boolean(
+        q || selClass || selLevels.length || selSchools.length || selSaves.length || selSources.length
+      );
+      resetBtn.classList.toggle('has-active', hasAnyFilter);
+
+      const filtered = allSpells.filter((s: any) => {
+        if (q && !s.title.toLowerCase().includes(q) && !s.originalTitle.toLowerCase().includes(q)) return false;
+        if (selClass && s.levels[selClass] === undefined) return false;
+        if (selLevels.length > 0) {
+          const lvls = getSpellLevels(s, selClass);
+          if (!lvls.some((l) => selLevels.includes(l))) return false;
+        }
+        if (selSchools.length > 0 && !selSchools.includes(s.schoolKey)) return false;
+        if (selSaves.length > 0 && !selSaves.includes(s.saveType)) return false;
+        if (selSources.length > 0 && !selSources.includes(s.source)) return false;
+        return true;
+      });
+
+      countEl.textContent =
+        filtered.length === allSpells.length
+          ? `Всего: ${allSpells.length}`
+          : `Найдено: ${filtered.length} из ${allSpells.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">По заданным фильтрам заклинания не найдены</div>';
+        return;
+      }
+
+      const getGroupLevel = (s: any) => {
+        const lvls = getSpellLevels(s, selClass);
+        if (selLevels.length > 0) {
+          return lvls.find((l) => selLevels.includes(l)) ?? lvls[0] ?? 99;
+        }
+        return lvls[0] ?? 99;
+      };
+
+      let html = '';
+
+      if (sortMode === 'flat') {
+        filtered.sort((a: any, b: any) => {
+          const minA = getGroupLevel(a);
+          const minB = getGroupLevel(b);
+          if (minA !== minB) return minA - minB;
+          return a.title.localeCompare(b.title, 'ru');
+        });
+        html = filtered.map((s: any) => renderTile(s, selClass)).join('');
+      } else if (sortMode === 'alpha') {
+        filtered.sort((a: any, b: any) => a.title.localeCompare(b.title, 'ru'));
+        const groups = new Map<string, any[]>();
+        filtered.forEach((s: any) => {
+          const letter = s.title.charAt(0).toUpperCase();
+          if (!groups.has(letter)) groups.set(letter, []);
+          groups.get(letter)!.push(s);
+        });
+        groups.forEach((spells, letter) => {
+          html += renderDivider(letter, spells.length);
+          html += spells.map((s) => renderTile(s, selClass)).join('');
+        });
+      } else if (sortMode === 'level') {
+        filtered.sort((a: any, b: any) => {
+          const lvlA = getGroupLevel(a);
+          const lvlB = getGroupLevel(b);
+          if (lvlA !== lvlB) return lvlA - lvlB;
+          return a.title.localeCompare(b.title, 'ru');
+        });
+        const groups = new Map<number, any[]>();
+        filtered.forEach((s: any) => {
+          const lvl = getGroupLevel(s);
+          if (!groups.has(lvl)) groups.set(lvl, []);
+          groups.get(lvl)!.push(s);
+        });
+        groups.forEach((spells, lvl) => {
+          const title = lvl === 0 ? '0 круг (Фокусы)' : `[${lvl}] круг`;
+          html += renderDivider(title, spells.length);
+          html += spells.map((s) => renderTile(s, selClass)).join('');
+        });
+      } else if (sortMode === 'school') {
+        filtered.sort((a: any, b: any) => {
+          const schoolCmp = a.schoolLabel.localeCompare(b.schoolLabel, 'ru');
+          if (schoolCmp !== 0) return schoolCmp;
+          return a.title.localeCompare(b.title, 'ru');
+        });
+        const groups = new Map<string, { label: string; spells: any[] }>();
+        filtered.forEach((s: any) => {
+          if (!groups.has(s.schoolKey)) {
+            groups.set(s.schoolKey, { label: s.schoolLabel, spells: [] });
+          }
+          groups.get(s.schoolKey)!.spells.push(s);
+        });
+        groups.forEach(({ label, spells }, schoolKey) => {
+          html += renderDivider(label, spells.length, schoolKey);
+          html += spells.map((s) => renderTile(s, selClass)).join('');
+        });
+      }
+
+      grid.innerHTML = html;
+    }
+
+    function closeDropdowns() {
+      document.querySelectorAll('.multi-select-content').forEach((c) => c.classList.remove('open'));
+    }
+
+    searchInput.addEventListener('input', render);
+    classFilter.addEventListener('change', render);
+    document.querySelectorAll('.multi-select-content input').forEach((cb) => cb.addEventListener('change', render));
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      classFilter.value = '';
+      document.querySelectorAll('.multi-select-content input').forEach((cb) => {
+        (cb as HTMLInputElement).checked = false;
+      });
+      render();
+    });
+
+    document.querySelectorAll('.multi-select-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const content = btn.nextElementSibling as HTMLElement;
+        const isVisible = content.classList.contains('open');
+        closeDropdowns();
+        if (!isVisible) content.classList.add('open');
+      });
+    });
+
+    document.addEventListener('click', closeDropdowns);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const hadOpen = document.querySelector('.multi-select-content.open');
+        if (hadOpen) {
+          closeDropdowns();
+        } else if (document.activeElement === searchInput && searchInput.value) {
+          searchInput.value = '';
+          render();
+        }
+      }
+    });
+
+    document.querySelectorAll('.multi-select-content').forEach((c) => {
+      c.addEventListener('click', (e) => e.stopPropagation());
+    });
+
+    sortButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sortButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        sortMode = (btn as HTMLElement).dataset.mode || 'flat';
+        render();
+      });
+    });
+
+    loadState();
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .hub-wrapper {
+    max-width: 100%;
+    height: calc(100vh - 2rem);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* === 1. Панель фильтров === */
+  .spell-db-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .search-wrap {
+    flex: 2.2;
+    min-width: 200px;
+  }
+
+  .spell-search,
+  .spell-filter-class,
+  .multi-select-btn,
+  .reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .spell-search { width: 100%; }
+  .spell-search::placeholder { color: var(--text-muted); }
+  .spell-search:hover,
+  .spell-filter-class:hover,
+  .multi-select-btn:hover {
+    border-color: var(--border-strong);
+  }
+  .spell-search:focus,
+  .spell-filter-class:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .spell-filter-class {
+    flex: 1;
+    min-width: 130px;
+    cursor: pointer;
+  }
+
+  .multi-select-container {
+    position: relative;
+    flex: 0.8;
+    min-width: 100px;
+  }
+
+  .multi-select-btn {
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-right: 22px;
+    position: relative;
+  }
+  .multi-select-btn::after {
+    content: '▾';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .multi-select-btn.has-value,
+  .spell-filter-class.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+  }
+  .reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .multi-select-content {
+    position: absolute;
+    display: none;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    padding: 4px;
+    z-index: 150;
+    min-width: 205px;
+    max-height: 280px;
+    overflow-y: auto;
+    left: 0;
+    top: calc(100% + 4px);
+    box-shadow: var(--shadow-md);
+    border-radius: var(--radius-md);
+  }
+  .multi-select-content.align-right { left: auto; right: 0; }
+  .multi-select-content.open { display: flex; }
+
+  .multi-select-content label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    padding: 4px 7px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    border-radius: 3px;
+    transition: background-color 0.1s, color 0.1s;
+  }
+  .multi-select-content label:hover {
+    background: var(--bg-card-hover);
+    color: var(--text-main);
+  }
+  .multi-select-content input[type="checkbox"] {
+    accent-color: var(--accent);
+    margin: 0;
+    cursor: pointer;
+  }
+
+  /* === 2. Панель группировки и счётчик === */
+  .toolbar-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .spell-db-sort {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .spell-db-sort button {
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    border-radius: 3px;
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  .spell-db-sort button:hover { color: var(--text-main); }
+  .spell-db-sort button.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .spell-count {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    color: var(--text-muted);
+  }
+
+  /* === 3. Единый лист базы === */
+  .spell-sheet {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .spell-legend {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-sidebar);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px 10px;
+  }
+
+  .legend-item,
+  .legend-school-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .legend-lvl,
+  .legend-comp {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-secondary);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    padding: 0 4px;
+    border-radius: 3px;
+  }
+
+  .school-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    background-color: var(--school-color, #8b92a5);
+    -webkit-mask-image: var(--school-icon);
+    mask-image: var(--school-icon);
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+
+  .legend-school-item .school-icon {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* === 4. Плотная сетка плиток === */
+  .spell-db-grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+    padding: 6px 10px 8px 10px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px 6px;
+    align-content: start;
+  }
+
+  .empty-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  @media (max-width: 1480px) {
+    .spell-db-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1080px) {
+    .spell-db-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 768px) {
+    .hub-wrapper { height: auto; }
+    .spell-sheet { overflow: visible; }
+    .spell-db-grid { overflow-y: visible; grid-template-columns: 1fr; }
+    .spell-legend { align-items: flex-start; }
+    .legend-row { justify-content: flex-start; }
+  }
+
+  .spell-divider {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    margin-bottom: 2px;
+    user-select: none;
+  }
+  .spell-divider:first-child { margin-top: 0; }
+
+  .divider-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  /* Компактная однострочная плитка */
+  .spell-tile {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    line-height: 1.2;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--school-color, var(--border-strong));
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-main);
+    font-size: 0.82rem;
+    transition: background-color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .spell-tile:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--school-color, var(--accent));
+  }
+
+  /* 5.2ch = ширина пяти моноширинных символов ("[0–9]") + запрет переноса строк */
+    .spell-level {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    width: 5.2ch;
+    text-align: right;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .spell-tile:hover .spell-level { color: var(--text-secondary); }
+
+  .spell-tile .school-icon {
+    width: 14px;
+    height: 14px;
+    opacity: 0.85;
+    transition: opacity 0.12s ease;
+  }
+  .spell-tile:hover .school-icon {
+    opacity: 1;
+  }
+
+  .spell-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  .spell-tile:hover .spell-name { color: var(--accent); }
+
+  .spell-meta-right {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .spell-flags {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .flag {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 3px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .flag.save[data-save="С"] { background: var(--save-fort-bg); color: var(--save-fort); }
+  .flag.save[data-save="Р"] { background: var(--save-ref-bg);  color: var(--save-ref); }
+  .flag.save[data-save="В"] { background: var(--save-will-bg); color: var(--save-will); }
+  .flag.sr                  { background: var(--flag-sr-bg);   color: var(--flag-sr); }
+
+  .spell-components {
+    display: inline-flex;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .comp-slot.on { color: var(--text-secondary); }
+  .comp-slot.off { color: var(--text-muted); opacity: 0.2; }
+</style>

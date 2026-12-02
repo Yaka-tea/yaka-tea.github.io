@@ -1,0 +1,303 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { normalizeSchool } from '../../../utils/schools';
+
+export async function getStaticPaths() {
+  const spells = await getCollection('spells');
+  return spells.map((spell) => ({
+    params: { id: spell.id },
+    props: { spell },
+  }));
+}
+
+const { spell } = Astro.props;
+const { data } = spell;
+const { Content } = await render(spell);
+
+const school = normalizeSchool(data.school);
+const levelEntries = Object.entries(data.levels);
+const descriptors = data.descriptors ?? [];
+
+// Собираем строку школы в каноничном формате PF1e: "Воплощение (подшкола) [огонь]"
+const schoolLine = [
+  school.label,
+  data.subschool ? `(${data.subschool})` : '', descriptors.length > 0 ? `[${descriptors.join(', ')}]` : '',
+].filter(Boolean).join(' ');
+
+// Собираем строку компонентов
+const compParts: string[] = [];
+if (data.components.v) compParts.push('В');
+if (data.components.s) compParts.push('С');
+if (data.components.m) {
+  compParts.push(typeof data.components.m === 'string' ? `М (${data.components.m})` : 'М'); } if (data.components.f) { compParts.push(typeof data.components.f === 'string' ? `Ф (${data.components.f})` : 'Ф');
+}
+if (data.components.df) compParts.push('СФ');
+const componentsText = compParts.length > 0 ? compParts.join(', ') : 'Нет';
+
+// Ключ испытания для цветовой подсветки
+const saveMap: Record<string, string> = {
+  'Стойкость': 'С',
+  'Реакция': 'Р',
+  'Воля': 'В',
+};
+const saveKey = saveMap[data.savingThrow.type] || null;
+const savingThrowText = data.savingThrow.effect
+  ? `${data.savingThrow.type} (${data.savingThrow.effect})`
+  : data.savingThrow.type;
+---
+
+<BaseLayout title={data.title}>
+  <div class="spell-page">
+    <nav class="breadcrumb">
+      <a href="/pf1e/spells" class="back-link">← К списку заклинаний</a>
+    </nav>
+
+    <article class="spell-card" data-school={school.key}>
+      <div class="school-watermark" aria-hidden="true"></div>
+
+      <header class="spell-header">
+        <div class="title-row">
+          <h1 class="spell-title">
+            {data.title}
+            {data.originalTitle && <span class="original-title">[{data.originalTitle}]</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <p class="spell-school-line">
+          <span class="school-icon" aria-hidden="true"></span>
+          <span>{schoolLine}</span>
+        </p>
+      </header>
+
+      <!-- Простой список параметров в стиле dnd.su: жирная метка + двоеточие + значение -->
+      <ul class="spell-params" aria-label="Параметры заклинания">
+        <li>
+          <strong>Время сотворения:</strong> {data.castingTime}
+        </li>
+        <li>
+          <strong>Компоненты:</strong> {componentsText}
+        </li>
+        <li>
+          <strong>Дистанция:</strong> {data.range}
+        </li>
+        <li>
+          <strong>Цель / Область:</strong> {data.targetOrArea}
+        </li>
+        <li>
+          <strong>Длительность:</strong> {data.duration}
+          {data.dismissible && (
+            <abbr class="dismissible-tag" title="Отменяемое">(О)</abbr>
+          )}
+        </li>
+        <li>
+          <strong>Испытание:</strong>{' '}
+          {saveKey ? (
+            <span class="inline-badge save" data-save={saveKey}>{savingThrowText}</span>
+          ) : (
+            <span class="muted-val">{savingThrowText}</span>
+          )}
+        </li>
+        <li>
+          <strong>Устойчивость к магии:</strong>{' '}
+          {data.spellResistance ? (
+            <span class="inline-badge sr">
+              Да{data.spellResistanceNote ? ` (${data.spellResistanceNote})` : ''} </span> ) : ( <span class="muted-val"> Нет{data.spellResistanceNote ? ` (${data.spellResistanceNote})` : ''}
+            </span>
+          )}
+        </li>
+        {levelEntries.length > 0 && (
+          <li>
+            <strong>Классы:</strong>{' '}
+            {levelEntries.map(([className, level], idx) => (
+              <>
+                {idx > 0 && ', '}
+                <span class="class-entry">
+                  {className} <span class="class-lvl">{level}</span>
+                </span>
+              </>
+            ))}
+          </li>
+        )}
+      </ul>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  /* === ЕДИНАЯ СЕТКА И ГЕОМЕТРИЯ === */
+  .spell-page {
+    width: 100%;
+    margin: 0;
+  }
+
+  .spell-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-top: 3px solid var(--school-color, var(--accent));
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    padding: 1.25rem 1.5rem;
+  }
+
+  .spell-card[data-school] {
+    border-top-color: var(--school-color, var(--accent));
+  }
+
+  .spell-header,
+  .spell-params,
+  .description {
+    position: relative;
+    z-index: 1;
+  }
+
+  .spell-header {
+    margin-bottom: 0.5rem;
+    padding-right: clamp(94px, 10.5vw, 128px);
+  }
+
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  /* Стиль PF1e: жирный заголовок */
+  .spell-title {
+    margin: 0;
+    font-size: clamp(1.25rem, 2.2vw, 1.55rem);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+    color: var(--text-main);
+  }
+
+  .original-title {
+    font-weight: 400;
+    font-size: 0.85em;
+    letter-spacing: 0;
+    color: var(--text-secondary);
+    margin-left: 0.3em;
+  }
+
+  /* Стиль PF1e: книжный пунктир, но высота и padding как в SF1e */
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-style: italic;
+    font-weight: 500;
+    color: var(--text-secondary);
+    border-top: 1px dashed var(--border-strong);
+    border-bottom: 1px dashed var(--border-strong);
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  /* Стиль PF1e: курсив */
+  .spell-school-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0.25rem 0 0 0;
+    font-size: 0.88rem;
+    line-height: 1.35;
+    font-style: italic;
+    color: var(--text-secondary);
+  }
+
+  .school-icon {
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    background-color: var(--school-color, var(--accent));
+    -webkit-mask-image: var(--school-icon);
+    mask-image: var(--school-icon);
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+
+  .spell-params {
+    list-style: none;
+    margin: 0 0 1.1rem 0;
+    padding: 0;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--text-main);
+  }
+
+  .spell-params li {
+    margin: 0;
+    padding: 2px 0;
+  }
+
+  .spell-params strong {
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .class-entry {
+    white-space: nowrap;
+  }
+
+  .class-lvl {
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .muted-val {
+    color: var(--text-muted);
+  }
+
+  /* Стиль PF1e: скругление 3px, но padding и line-height единые */
+  .dismissible-tag {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 3px;
+    padding: 0 5px;
+    margin-left: 4px;
+    text-decoration: none;
+    cursor: help;
+  }
+
+  .inline-badge {
+    display: inline-block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 0 6px;
+    border-radius: 3px;
+  }
+  .inline-badge.save[data-save="С"] { background: var(--save-fort-bg); color: var(--save-fort); }
+  .inline-badge.save[data-save="Р"] { background: var(--save-ref-bg);  color: var(--save-ref); }
+  .inline-badge.save[data-save="В"] { background: var(--save-will-bg); color: var(--save-will); }
+  .inline-badge.sr                  { background: var(--flag-sr-bg);   color: var(--flag-sr); }
+
+  @media (max-width: 560px) {
+    .spell-card { padding: 1rem; }
+    .spell-header { padding-right: 72px; }
+    .spell-params { font-size: 0.86rem; }
+  }
+</style>

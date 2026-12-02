@@ -1,0 +1,517 @@
+import { defineCollection, z } from 'astro:content';
+import { glob } from 'astro/loaders';
+
+
+// 1. ЗАКЛИНАНИЯ (уже готово)
+const spells = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/spells" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    school: z.enum([
+      'Ограждение', 'Вызов', 'Прорицание', 'Очарование',
+      'Воплощение', 'Иллюзия', 'Некромантия', 'Преобразование', 'Универсальная'
+    ]),
+    subschool: z.string().optional(),
+    descriptors: z.array(z.string()).default([]),
+    levels: z.record(z.string(), z.number()),
+    castingTime: z.string(),
+    components: z.object({
+      v: z.boolean().default(false),
+      s: z.boolean().default(false),
+      m: z.union([z.boolean(), z.string()]).default(false),
+      f: z.union([z.boolean(), z.string()]).default(false),
+      df: z.boolean().default(false),
+    }),
+    range: z.string(),
+    targetOrArea: z.string(),
+    duration: z.string(),
+    dismissible: z.boolean().default(false),
+    savingThrow: z.object({
+      type: z.enum(['Стойкость', 'Реакция', 'Воля', 'Нет', 'Особое']),
+      effect: z.string().optional(),
+    }),
+    spellResistance: z.boolean(),
+    spellResistanceNote: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 2. ЧЕРТЫ
+const feats = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/feats" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    // Массив, потому что черта в PF1e может быть одновременно ["Боевая", "Командная"]
+    types: z.array(z.string()).default(['Общая']),
+    prerequisites: z.string().optional(), // Требования (например, "Сил 13, ББА +1")
+    shortDescription: z.string().optional(), // Короткая строка для таблицы-хаба
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 3. КЛАССЫ
+const classes = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/classes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    description: z.string().optional(), // Текст описания для карточки в списке
+    image: z.string().optional(),       // Например: "/images/classes/fighter.webp"
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 4. АРХЕТИПЫ
+const archetypes = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/archetypes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    parentClass: z.string(), // Для какого класса архетип (например, "Воин", "Бард")
+    replacedFeatures: z.array(z.string()).default([]), // Какие умения заменяет
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 5. ПРЕСТИЖ-КЛАССЫ
+const prestigeClasses = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/prestige-classes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    hitDie: z.enum(['d6', 'd8', 'd10', 'd12']),
+    bab: z.enum(['Полный', 'Средний', 'Низкий']),
+    goodSaves: z.array(z.enum(['Стойкость', 'Реакция', 'Воля'])).default([]),
+    skillRanks: z.number(),
+    prerequisites: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 6. РАСЫ
+const races = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/races" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    size: z.enum(['Крошечный', 'Маленький', 'Средний', 'Большой']).default('Средний'),
+    speed: z.number().default(30), // Базовая скорость в футах
+    abilityModifiers: z.string(), // Например: "+2 Лов, +2 Инт, -2 Вын"
+    rp: z.number().optional(), // Очки расы (Race Points)
+    image: z.string().optional(), // Путь к картинке, например "/images/races/elf.webp"
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 7. БЕСТИАРИЙ
+const bestiary = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/bestiary" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    cr: z.union([z.number(), z.string()]),
+    alignment: z.string().optional(),
+    size: z.string().optional(),
+    type: z.string(),
+    terrain: z.union([z.string(), z.array(z.string())]).optional(),
+    climate: z.union([z.string(), z.array(z.string())]).optional(),
+    hp: z.number().optional(),
+    ac: z.number().optional(),
+    // 6 характеристик для красивой плашки (как на dnd.su)
+    abilities: z.object({
+      str: z.union([z.number(), z.string()]),
+      dex: z.union([z.number(), z.string()]),
+      con: z.union([z.number(), z.string()]),
+      int: z.union([z.number(), z.string()]),
+      wis: z.union([z.number(), z.string()]),
+      cha: z.union([z.number(), z.string()]),
+    }).optional(),
+    image: z.string().optional(),
+    source: z.string().default('Бестиарий'),
+  }),
+});
+
+// 8. СНАРЯЖЕНИЕ
+const equipment = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/equipment" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string(),
+    category: z.enum(['Оружие', 'Доспехи и щиты', 'Снаряжение', 'Алхимия', 'Магические предметы', 'Услуги']),
+    cost: z.string().optional(),   // Например: "15 зм"
+    weight: z.string().optional(), // Например: "4 фнт."
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 9. ПРАВИЛА
+const rules = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/pf1e/rules" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    category: z.enum(['Бой', 'Магия', 'Навыки', 'Исследование', 'Создание персонажа', 'Общее']).default('Общее'),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// =====================================================
+// STARFINDER 1e
+// =====================================================
+
+const sfSpells = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/spells" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    school: z.enum([
+      'Ограждение', 'Вызов', 'Прорицание', 'Очарование',
+      'Воплощение', 'Иллюзия', 'Некромантия', 'Преобразование', 'Универсальная'
+    ]),
+    descriptors: z.array(z.string()).default([]),
+    levels: z.record(z.string(), z.number()), // Например: { "Мистик": 1, "Техномант": 1 }
+    castingTime: z.string(),
+    range: z.string(),
+    targetOrArea: z.string(),
+    duration: z.string(),
+    dismissible: z.boolean().default(false),
+    savingThrow: z.object({
+      type: z.enum(['Стойкость', 'Реакция', 'Воля', 'Нет', 'Особое']),
+      effect: z.string().optional(),
+    }),
+    spellResistance: z.boolean(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfFeats = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/feats" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    combat: z.boolean().default(false), // В SF1e черты делятся на Боевые и Общие
+    prerequisites: z.string().optional(),
+    shortDescription: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+
+// 1. Новая коллекция для ВСЕХ опций всех классов (импровизации, трюки, откровения и т.д.)
+const sfClassOptions = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/class-options" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    // Ключ, по которому опция привязывается к классу (как TARGET_TYPE в Obsidian)
+    type: z.string(), 
+    // Требуемый уровень (число). Если требования нет — просто не пишем поле в .md
+    reqLevel: z.number().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+// 2. Обновляем существующую коллекцию sfClasses
+const sfClasses = defineCollection({
+  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/sf1e/classes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    description: z.string().optional(),
+    image: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfThemes = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/themes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    abilityBonus: z.string().optional(), // Например: "+1 Лов" или "+1 любая"
+    description: z.string().optional(),
+    image: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfRaces = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/races" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    abilityModifiers: z.string(), // Например: "+2 Лов, +2 Инт, -2 Хар"
+    hp: z.number().optional(),    // Расовые ПЗ в Starfinder
+    size: z.string().default('Средний'),
+    image: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfBestiary = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/bestiary" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    cr: z.union([z.number(), z.string()]),
+    alignment: z.string().optional(),
+    size: z.string().optional(),
+    type: z.string(),
+    hp: z.number().optional(),  // ПЗ
+    rp: z.number().optional(),  // ПР (Пункты Решимости)
+    eac: z.number().optional(), // ЭКД
+    kac: z.number().optional(), // ККД
+    image: z.string().optional(),
+    source: z.string().default('Архив пришельцев'),
+  }),
+});
+
+
+const sfWeapons = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/weapons" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    group: z.enum([
+      'Базовое оружие ближнего боя',
+      'Продвинутое оружие ближнего боя',
+      'Лёгкое стрелковое оружие',
+      'Длинноствольное оружие',
+      'Тяжёлое оружие',
+      'Снайперское оружие',
+      'Гранаты',
+      'Специальное оружие',
+      'Боеприпасы',
+    ]),
+    hands: z.enum(['Одноручное', 'Двуручное', '—']).default('Одноручное'),
+    category: z.string().default('Без категории'), // Криогенное, Лазерное, Кинетическое и т.д.
+    source: z.string().default('Основная книга правил'),
+    // Массив конкретных моделей/тиров из твоих таблиц
+    models: z.array(
+      z.object({
+        name: z.string(),
+        level: z.union([z.number(), z.string()]).default('—'), // union нужен, т.к. у Безоружного удара уровень "-"
+        price: z.union([z.number(), z.string()]).default('—'),
+        damage: z.string().default('—'),
+        range: z.string().default('—'),
+        critical: z.string().default('—'),
+        capacity: z.string().default('—'),
+        usage: z.union([z.number(), z.string()]).default('—'),
+        bulk: z.string().default('—'),
+        special: z.string().default('—'),
+      })
+    ),
+  }),
+});
+
+const sfSolarianCrystals = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/solarian-crystals" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'),
+        damage: z.string().default('—'),
+        critical: z.string().default('—'),
+        special: z.string().default('—'),
+      })
+    ),
+  }),
+});
+
+const sfFusions = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/fusions" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    level: z.number(),
+    restrictions: z.string().optional(),     // Например: "Только дробящее"
+    shortDescription: z.string().optional(), // Краткий эффект для таблицы-каталога
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfArmor = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/armor" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    group: z.enum([
+      'Лёгкая броня',
+      'Тяжёлая броня',
+      'Силовая броня',
+    ]),
+    source: z.string().default('Основная книга правил'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'),
+        eac: z.string().default('—'),                          // Бонус ЭКБ ("+1", "+15")
+        kac: z.string().default('—'),                          // Бонус ККБ ("+2", "+18")
+        maxDex: z.string().default('—'),                       // Макс. бонус ЛОВ ("+5", "+0")
+        acp: z.union([z.number(), z.string()]).default('—'),   // Штраф за доспехи ("-1", "—")
+        speed: z.string().default('—'),                        // Изм. скорости ("-10 фт.") или базовая скорость для силовой ("30 фт.")
+        upgradeSlots: z.union([z.number(), z.string()]).default(0), // Ячейки улучшений
+        bulk: z.union([z.number(), z.string()]).default('—'),  // Громоздкость ("Л", 1, 2, 3)
+
+        // Дополнительные поля только для Силовой брони (опциональны)
+        strength: z.union([z.number(), z.string()]).optional(),    // Сила (например, 18)
+        damage: z.string().optional(),                             // Урон (например, "1d10 Дрб")
+        size: z.string().optional(),                               // Размер и досягаемость (например, "Большой (10 фт.)")
+        capacity: z.union([z.number(), z.string()]).optional(),    // Ёмкость батареи
+        usage: z.string().optional(),                              // Расход (например, "1/час")
+        weaponSlots: z.union([z.number(), z.string()]).optional(), // Слоты оружия
+        special: z.string().optional(),                            // Особые свойства (поддерживает Markdown-ссылки)
+      })
+    ),
+  }),
+});
+
+const sfArmorUpgrades = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/armor-upgrades" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    source: z.string().default('Core Rulebook'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'),
+        slots: z.union([z.number(), z.string()]).default(1),
+        armorType: z.string().default('Любая'), // "Любая", "Лёгкая, тяжёлая", "Тяжёлая, силовая", "Силовая"
+        bulk: z.union([z.number(), z.string()]).default('—'),
+        // Опциональные поля из статблоков (отображаются на [id].astro, только если заполнены)
+        capacity: z.union([z.number(), z.string()]).optional(),
+        usage: z.string().optional(),
+        special: z.string().optional(),
+      })
+    ),
+  }),
+});
+
+const sfAugmentations = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/augmentations" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    group: z.enum([
+      'Кибернетика',
+      'Биотех',
+      'Личные улучшения',
+      'Некрографты',
+      'Магитех',
+      'Биомоды',
+    ]),
+    // Система организма по умолчанию для всей линейки (например: "Глаза", "Мозг", "Кожа")
+    system: z.string().default('—'),
+    // Необязательный тип для личных улучшений и особых аугментаций ("Магический", "Технологический", "Гибридный")
+    itemType: z.string().optional(),
+    source: z.string().default('Core Rulebook'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'), // union нужен из-за "Варьируется" у адаптивных биоцепей
+        // Можно переопределить систему для конкретной модели, если она отличается от базовой
+        system: z.string().optional(),
+        // Для Личных улучшений ("+2", "+4", "+6")
+        ability: z.string().optional(),
+        special: z.string().optional(),
+      })
+    ),
+  }),
+});
+
+const sfItems = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/items" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    type: z.enum([
+      'Технологический',
+      'Магический',
+      'Гибридный',
+      'Обычный',
+    ]).default('Технологический'),
+    source: z.string().default('Core Rulebook'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'),
+        hands: z.union([z.number(), z.string()]).default('—'),
+        bulk: z.union([z.number(), z.string()]).default('—'),
+        capacity: z.union([z.number(), z.string()]).default('—'),
+        usage: z.union([z.number(), z.string()]).default('—'),
+        special: z.string().optional(),
+      })
+    ),
+  }),
+});
+
+const sfStarships = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/starships" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    tier: z.union([z.number(), z.string()]).optional(), // Уровень корабля
+    frame: z.string().optional(),                       // Корпус
+    size: z.string().optional(),
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfRules = defineCollection({
+  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/sf1e/rules" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    category: z.string().default('Общие правила'),
+    order: z.number().default(999),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+// Регистрируем все 9 коллекций в Astro
+export const collections = {
+  // Pathfinder 1e
+  spells,
+  feats,
+  classes,
+  archetypes,
+  prestigeClasses,
+  races,
+  bestiary,
+  equipment,
+  rules,
+  // Starfinder 1e
+  sfSpells,
+  sfFeats,
+  sfClassOptions,
+  sfClasses,
+  sfThemes,
+  sfRaces,
+  sfBestiary,
+  sfWeapons,
+  sfStarships,
+  sfSolarianCrystals,
+  sfFusions,
+  sfArmor,
+  sfArmorUpgrades,
+  sfAugmentations,
+  sfItems,
+  sfRules
+};

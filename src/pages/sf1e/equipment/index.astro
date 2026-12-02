@@ -1,0 +1,151 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const sections = [
+  {
+    title: 'Оружие',
+    desc: 'Ближнее, стрелковое, тяжёлое, снайперское, гранаты и боеприпасы',
+    href: '/sf1e/equipment/weapons',
+    ready: true,
+  },
+  {
+    title: 'Боеприпасы',
+    desc: 'Батареи, патроны, стрелы, мини-ракеты и топливные баки',
+    href: '/sf1e/equipment/ammunition',
+    ready: true,
+  },
+  {
+    title: 'Кристаллы солариана',
+    desc: 'Кристаллы для усиления солнечного оружия соларианов',
+    href: '/sf1e/equipment/solarian-crystals',
+    ready: true,
+  },
+  {
+    title: 'Слияния',
+    desc: 'Магические и техномагические модификации оружия',
+    href: '/sf1e/equipment/fusions',
+    ready: true,
+  },
+  {
+    title: 'Броня',
+    desc: 'Лёгкая, тяжёлая и силовая броня',
+    href: '/sf1e/equipment/armor',
+    ready: true,
+  },
+  {
+    title: 'Улучшения брони',
+    desc: 'Модули, устанавливаемые в слоты брони',
+    href: '/sf1e/equipment/armor-upgrades',
+    ready: true,
+  },  
+  {
+    title: 'Аугментации',
+    desc: 'Кибернетика, биотех, личные улучшения и некрографты',
+    href: '/sf1e/equipment/augmentations',
+    ready: true,
+  },
+  {
+    title: 'Предметы',
+    desc: 'Технологическое, магическое и гибридное снаряжение',
+    href: '/sf1e/equipment/items',
+    ready: true,
+  },
+  { title: 'Транспорт', desc: 'Наземная и воздушная техника', href: '/sf1e/equipment/vehicles', ready: false },
+    {
+    title: 'Компьютеры',
+    desc: 'Тиры компьютерных систем, модули, улучшения и контрмеры',
+    href: '/sf1e/equipment/computers',
+    ready: false,
+  },
+];
+---
+
+<BaseLayout title="Снаряжение" system="sf1e">
+  <div class="equip-grid">
+    {sections.map((s) =>
+      s.ready ? (
+        <a href={s.href} class="equip-card">
+          <h2 class="equip-title">{s.title}</h2>
+          <p class="equip-desc">{s.desc}</p>
+        </a>
+      ) : (
+        <div class="equip-card disabled" title="Раздел в разработке">
+          <div class="equip-head">
+            <h2 class="equip-title">{s.title}</h2>
+            <span class="equip-badge">Скоро</span>
+          </div>
+          <p class="equip-desc">{s.desc}</p>
+        </div>
+      )
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .equip-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+  }
+
+  .equip-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0.9rem 1.1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  a.equip-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+
+  .equip-card.disabled {
+    opacity: 0.55;
+    border-left-color: var(--border-strong);
+    cursor: not-allowed;
+  }
+
+  .equip-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .equip-title {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-main);
+  }
+
+  a.equip-card:hover .equip-title {
+    color: var(--accent);
+  }
+
+  .equip-desc {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  .equip-badge {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+  }
+</style>

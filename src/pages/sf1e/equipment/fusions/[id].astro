@@ -1,0 +1,119 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const fusions = await getCollection('sfFusions');
+  return fusions.map((fusion) => ({
+    params: { id: fusion.id },
+    props: { fusion },
+  }));
+}
+
+const { fusion } = Astro.props;
+const { data } = fusion;
+const { Content } = await render(fusion);
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Слияния оружия">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="fusion-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <span class="meta-pill meta-pill--accent">Уровень {data.level}</span>
+          <span class="meta-pill">Слияние оружия</span>
+          {data.restrictions && (
+            <span class="meta-pill meta-pill--warn">Ограничение: {data.restrictions}</span>
+          )}
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .fusion-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .meta-pill--warn {
+    color: var(--text-main);
+    border-color: var(--border-strong);
+  }
+</style>

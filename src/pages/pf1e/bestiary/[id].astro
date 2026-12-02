@@ -1,0 +1,281 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getMonsterIcons, getMonsterTypeName } from '../../../utils/bestiaryIcons';
+
+export async function getStaticPaths() {
+  const monsters = await getCollection('bestiary');
+  return monsters.map((monster) => ({
+    params: { id: monster.id },
+    props: { monster },
+  }));
+}
+
+const { monster } = Astro.props;
+const { data } = monster;
+const monsterIcons = getMonsterIcons(data.type, data.terrain, data.climate);
+const { Content } = await render(monster);
+
+const metaLine = [data.alignment, data.size, getMonsterTypeName(data.type)]
+  .filter(Boolean)
+  .join(' • ');
+// Авторасчёт модификатора характеристики: 8 -> "-1", 14 -> "+2", "-" -> ""
+function formatAbility(val: number | string) {
+  if (typeof val !== 'number') return { score: val, mod: '' };
+  const m = Math.floor((val - 10) / 2);
+  const modStr = m >= 0 ? `+${m}` : `${m}`;
+  return { score: val, mod: modStr };
+}
+
+const abilityList = data.abilities
+  ? [
+      { label: 'Сил', ...formatAbility(data.abilities.str) },
+      { label: 'Лов', ...formatAbility(data.abilities.dex) },
+      { label: 'Вын', ...formatAbility(data.abilities.con) },
+      { label: 'Инт', ...formatAbility(data.abilities.int) },
+      { label: 'Мдр', ...formatAbility(data.abilities.wis) },
+      { label: 'Хар', ...formatAbility(data.abilities.cha) },
+    ]
+  : null;
+---
+
+<BaseLayout title={data.title}>
+  <div class="detail-page">
+    <nav class="breadcrumb">
+      <a href="/pf1e/bestiary" class="back-link">← К бестиарию</a>
+    </nav>
+
+    <article class="detail-card">
+      <header class:list={['monster-detail-header', { 'has-avatar': Boolean(data.image) }]}>
+        {data.image && (
+          <img src={data.image} alt={data.title} class="monster-detail-avatar" />
+        )}
+
+        <div class="monster-detail-meta">
+          <div class="title-row">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+
+            {monsterIcons.length > 0 && (
+              <div class="monster-icons" aria-label="Тип и среда обитания">
+                {monsterIcons.map((icon) => (
+                  <img
+                    src={icon.src}
+                    alt={icon.label}
+                    title={icon.label}
+                    class="bestiary-medallion"
+                    width="32"
+                    height="32"
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+
+          {metaLine && <p class="meta-line">{metaLine}</p>}
+        </div>
+
+        {abilityList && (
+          <div class="abilities-grid">
+            {abilityList.map((ab) => (
+              <div class="ability-box">
+                <span class="ability-label">{ab.label}</span>
+                <span class="ability-val">
+                  {ab.score} {ab.mod && <span class="ability-mod">({ab.mod})</span>}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <section class="description monster-body">
+        <Content />
+      </section>
+
+      <footer class="detail-footer">
+        <span>Источник: {data.source}</span>
+      </footer>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .monster-detail-header {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "meta"
+      "abilities";
+    gap: 0.75rem 1.15rem;
+    align-items: start;
+    padding-bottom: 1.1rem;
+    margin-bottom: 1.1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  /* Когда у монстра есть аватарка, строим двухколоночную сетку */
+.monster-detail-header.has-avatar {
+    grid-template-columns: 118px 1fr;
+    grid-template-areas:
+      "avatar meta"
+      "avatar abilities";
+  }
+
+.monster-detail-avatar {
+    grid-area: avatar;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    display: block;
+  }
+
+  .monster-detail-meta {
+    grid-area: meta;
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.5rem;
+    line-height: 1.25;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .meta-line {
+    margin: 0.3rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  /* Блок 6 характеристик */
+  .abilities-grid {
+    grid-area: abilities;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .ability-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 6px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  .ability-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+
+  .ability-val {
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ability-mod {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .monster-body :global(h3) {
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 4px;
+    margin: 1.25rem 0 0.6rem 0;
+  }
+
+  .monster-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .bestiary-medallion {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: contain;
+    display: block;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.15s ease, filter 0.15s ease;
+    cursor: help;
+  }
+
+  .bestiary-medallion:hover {
+    transform: scale(1.12);
+  }
+
+  :global(html:not([data-theme="light"])) .bestiary-medallion {
+    filter: brightness(0.86) contrast(1.06);
+  }
+  :global(html:not([data-theme="light"])) .bestiary-medallion:hover {
+    filter: brightness(1);
+  }
+
+  /* Адаптив под мобильные экраны */
+@media (max-width: 600px) {
+    .monster-detail-header.has-avatar {
+      grid-template-columns: 104px 1fr;
+      grid-template-areas:
+        "avatar meta"
+        "abilities abilities";
+      gap: 0.85rem 0.85rem;
+    }
+
+    /* Убираем фиксированные 72px — размер теперь задаётся колонкой сетки */
+    .monster-detail-avatar {
+      width: 100%;
+      height: auto;
+    }
+
+    h1 {
+      font-size: 1.3rem;
+    }
+
+    .abilities-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      max-width: none;
+    }
+  }
+</style>

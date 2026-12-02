@@ -1,0 +1,173 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawRules = await getCollection('sfRules');
+
+const CATEGORY_ORDER = [
+  'Тактические правила',
+  'Космический бой',
+  'Окружение',
+  'Магия',
+  'Общие правила',
+];
+
+function buildRuleUrl(id: string): string {
+  const encoded = id
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  return `/sf1e/rules/${encoded}`;
+}
+
+const grouped = new Map<string, typeof rawRules>();
+
+for (const rule of rawRules) {
+  const cat = rule.data.category;
+  if (!grouped.has(cat)) grouped.set(cat, []);
+  grouped.get(cat)!.push(rule);
+}
+
+const sections = Array.from(grouped.entries())
+  .map(([category, items]) => ({
+    category,
+    items: items.sort((a, b) => {
+      if (a.data.order !== b.data.order) return a.data.order - b.data.order;
+      return a.data.title.localeCompare(b.data.title, 'ru');
+    }),
+  }))
+  .sort((a, b) => {
+    const idxA = CATEGORY_ORDER.indexOf(a.category);
+    const idxB = CATEGORY_ORDER.indexOf(b.category);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.category.localeCompare(b.category, 'ru');
+  });
+---
+
+<BaseLayout title="Правила" system="sf1e">
+  <div class="detail-page">
+    <article class="detail-card rules-hub">
+      <header class="rules-hub-header">
+        <h1>Правила</h1>
+      </header>
+
+      {sections.length === 0 ? (
+        <p class="empty-msg">Раздел правил пока пуст.</p>
+      ) : (
+        <div class="rules-sections">
+          {sections.map(({ category, items }) => (
+            <section class="rules-group">
+              <div class="rules-divider">
+                <h2 class="rules-group-title">{category}</h2>
+                <span class="rules-divider-line"></span>
+                <span class="rules-divider-count">{items.length}</span>
+              </div>
+              <ul class="rules-list">
+                {items.map((rule) => (
+                  <li>
+                    <a href={buildRuleUrl(rule.id)} class="rule-link">
+                      <span class="rule-link-title">{rule.data.title}</span>
+                      {rule.data.originalTitle && (
+                        <span class="rule-link-orig">{rule.data.originalTitle}</span>
+                      )}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .rules-hub-header h1 {
+    margin: 0 0 1.15rem 0;
+    font-size: 1.5rem;
+    color: var(--text-main);
+  }
+
+  .rules-sections {
+    display: flex;
+    flex-direction: column;
+    gap: 1.35rem;
+  }
+
+  .rules-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 0.45rem;
+    user-select: none;
+  }
+
+  .rules-group-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 0.88rem;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .rules-divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .rules-divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+    .rules-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .rule-link {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-main);
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: background-color 0.12s, color 0.12s;
+  }
+
+  .rule-link::before {
+    content: '—';
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .rule-link:hover {
+    background: var(--bg-card-hover);
+    color: var(--accent);
+  }
+
+  .rule-link-orig {
+    font-size: 0.76rem;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+</style>

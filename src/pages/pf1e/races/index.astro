@@ -1,0 +1,414 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawRaces = await getCollection('races');
+
+const racesData = rawRaces.map((r) => ({
+  id: r.id,
+  title: r.data.title,
+  originalTitle: r.data.originalTitle || '',
+  size: r.data.size || '',
+  speed: r.data.speed || '',
+  abilityModifiers: r.data.abilityModifiers || '',
+  rp: r.data.rp ?? null,
+  image: r.data.image || '',
+  source: r.data.source || '',
+}));
+
+const allCategories = ['Основные', 'Избранные', 'Редкие', 'Монстроподобные', 'Другие'];
+const allSources = [...new Set(racesData.map((r) => r.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Расы">
+  <div class="races-wrapper">
+    <!-- Панель фильтров -->
+    <div class="race-db-controls">
+      <input
+        type="text"
+        placeholder="Поиск расы (RU / EN)..."
+        class="race-search"
+        id="race-search"
+        autocomplete="off"
+      />
+
+      <select class="race-select" id="race-cat-filter">
+        <option value="">Все категории</option>
+        {allCategories.map((c) => <option value={c}>{c}</option>)}
+      </select>
+
+      <select class="race-select" id="race-source-filter">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <button type="button" class="race-reset-btn" id="reset-filters" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="race-counter" id="race-counter"></div>
+    <div class="race-db-grid" id="race-grid"></div>
+  </div>
+
+  <script type="application/json" id="races-data" set:html={JSON.stringify(racesData)} />
+
+  <script>
+    const dataEl = document.getElementById('races-data');
+    const allRaces = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+    const grid = document.getElementById('race-grid')!;
+    const counter = document.getElementById('race-counter')!;
+    const searchInput = document.getElementById('race-search') as HTMLInputElement;
+    const catFilter = document.getElementById('race-cat-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('race-source-filter') as HTMLSelectElement;
+    const resetBtn = document.getElementById('reset-filters')!;
+
+    function escapeHtml(str: string): string {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Разбирает строку "+2 Лов, +2 Инт, -2 Вын" на зелёные и красные плашки
+    function renderStatBadges(modStr: string): string {
+      if (!modStr) return '';
+      const parts = modStr.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+      const badges = parts.map((part) => {
+        const safe = escapeHtml(part);
+        if (part.startsWith('-')) {
+          return `<span class="stat-badge stat-penalty">${safe}</span>`;
+        }
+        if (part.startsWith('+')) {
+          return `<span class="stat-badge stat-bonus">${safe}</span>`;
+        }
+        return `<span class="stat-badge stat-neutral">${safe}</span>`;
+      });
+      return `<div class="race-stats">${badges.join('')}</div>`;
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selCat = catFilter.value;
+      const selSource = sourceFilter.value;
+
+      catFilter.classList.toggle('has-value', Boolean(selCat));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selCat || selSource));
+
+      const filtered = allRaces
+        .filter((r: any) => {
+          const searchMatch =
+            !q ||
+            r.title.toLowerCase().includes(q) ||
+            r.originalTitle.toLowerCase().includes(q) ||
+            r.abilityModifiers.toLowerCase().includes(q);
+          const catMatch = !selCat || r.category === selCat;
+          const sourceMatch = !selSource || r.source === selSource;
+          return searchMatch && catMatch && sourceMatch;
+        })
+        .sort((a: any, b: any) => a.title.localeCompare(b.title, 'ru'));
+
+      counter.textContent =
+        filtered.length === allRaces.length
+          ? `Всего: ${allRaces.length}`
+          : `Найдено: ${filtered.length} из ${allRaces.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">По заданным фильтрам расы не найдены</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((r: any) => {
+          const safeTitle = escapeHtml(r.title);
+          const safeOrig = escapeHtml(r.originalTitle);
+          const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+          const metaLine = [r.category, r.source].filter(Boolean).map(escapeHtml).join(' • ');
+
+          const imageHtml = r.image
+            ? `<div class="race-image"><img src="${escapeHtml(r.image)}" alt="${safeTitle}" loading="lazy" /></div>`
+            : `<div class="race-image placeholder"><span>Нет фото</span></div>`;
+
+          return `
+            <a href="/pf1e/races/${encodeURIComponent(r.id)}" class="race-card">
+              ${imageHtml}
+              <div class="race-info">
+                <div class="race-header">
+                  <span class="race-name" title="${tooltip}">${safeTitle}</span>
+                  ${r.rp !== null ? `<span class="race-badge" title="Очки расы (RP)">${escapeHtml(String(r.rp))} RP</span>` : ''}
+                </div>
+                ${metaLine ? `<span class="race-source" title="${metaLine}">${metaLine}</span>` : ''}
+                ${renderStatBadges(r.abilityModifiers)}
+              </div>
+            </a>
+          `;
+        })
+        .join('');
+    }
+
+    searchInput.addEventListener('input', render);
+    catFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      catFilter.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .races-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .race-db-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .race-search,
+  .race-select,
+  .race-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .race-search {
+    flex: 2;
+    min-width: 200px;
+  }
+  .race-search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .race-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .race-search:hover,
+  .race-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .race-search:focus,
+  .race-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .race-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .race-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .race-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .race-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .race-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .race-db-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 8px;
+  }
+
+  .race-db-grid .empty-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  /* Карточка расы — геометрия 1 в 1 с бестиарием PF1e */
+  .race-card {
+    display: flex;
+    align-items: stretch;
+    height: 88px;
+    padding-right: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--text-main);
+    overflow: hidden;
+    transition: border-color 0.12s, background-color 0.12s;
+  }
+  .race-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+
+  .race-image {
+    width: 86px;
+    height: 100%;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background: var(--bg-sidebar);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .race-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+  }
+  .race-card:hover .race-image img {
+    transform: scale(1.05);
+  }
+  .race-image.placeholder {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .race-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+
+  .race-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .race-name {
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--text-main);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .race-card:hover .race-name {
+    color: var(--accent);
+  }
+
+  .race-badge {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .race-source {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .race-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .stat-badge {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .stat-bonus {
+    background: var(--save-fort-bg);
+    color: var(--save-fort);
+  }
+  .stat-penalty {
+    background: rgba(224, 93, 93, 0.15);
+    color: #e05d5d;
+  }
+  .stat-neutral {
+    background: var(--bg-sidebar);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+</style>

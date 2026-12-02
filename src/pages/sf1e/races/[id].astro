@@ -1,0 +1,168 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const races = await getCollection('sfRaces');
+  return races.map((race) => ({
+    params: { id: race.id },
+    props: { race },
+  }));
+}
+
+const { race } = Astro.props;
+const { data } = race;
+const { Content } = await render(race);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="race-detail-header">
+        {data.image && (
+          <img src={data.image} alt={data.title} class="race-detail-avatar" />
+        )}
+
+        <div class="race-detail-meta">
+          <div class="title-row">
+            <div class="title-group">
+              <h1>
+                {data.title}
+                {data.originalTitle && (
+                  <span class="original-title"> ({data.originalTitle})</span>
+                )}
+              </h1>
+              {data.source && (
+                <span class="source-tag" title="Источник">{data.source}</span>
+              )}
+            </div>
+
+            {data.hp !== undefined && (
+              <span class="race-hp-pill" title="Пункты здоровья расы">
+                {data.hp} ПЗ
+              </span>
+            )}
+          </div>
+
+          <div class="race-submeta">
+            {data.size && (
+              <span class="meta-pill">Размер: {data.size}</span>
+            )}
+            {data.abilityModifiers && (
+              <span class="meta-pill">
+                <strong>Характеристики:</strong> {data.abilityModifiers}
+              </span>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .race-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .race-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+  }
+
+  .race-detail-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .race-hp-pill {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .race-submeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.45rem;
+  }
+
+  .meta-pill {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 2px 8px;
+    border-radius: 6px;
+    line-height: 1.35;
+  }
+
+  .meta-pill strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+</style>

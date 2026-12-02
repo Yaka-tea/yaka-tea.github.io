@@ -1,0 +1,156 @@
+---
+interface Props {
+  sp?: string;         // Пункты Выносливости (для SF1e, например "6 + мод. Тел")
+  hp: string;          // Пункты Здоровья (например "6" или "d8")
+  skillsPerLevel: string;
+  keyAbility: string;
+  armor: string;
+  weapons: string;
+  classSkills: string[];
+}
+
+const { sp, hp, skillsPerLevel, keyAbility, armor, weapons, classSkills } = Astro.props;
+---
+
+<div class="class-stats-box">
+  <!-- Верхняя полоса с ключевыми цифрами -->
+  <div class="stats-strip">
+    {sp && (
+      <div class="stat-cell stat-sp">
+        <span class="stat-label">Выносливость (ПВ)</span>
+        <span class="stat-value">{sp}</span>
+      </div>
+    )}
+    <div class="stat-cell stat-hp">
+      <span class="stat-label">Здоровье (ПЗ)</span>
+      <span class="stat-value">{hp}</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">Ранги за уровень</span>
+      <span class="stat-value">{skillsPerLevel}</span>
+    </div>
+    <div class="stat-cell">
+      <span class="stat-label">Ключевая характеристика</span>
+      <span class="stat-value">{keyAbility}</span>
+    </div>
+  </div>
+
+  <!-- Нижняя часть: Умения и сетка навыков -->
+  <div class="stats-body">
+    <div class="proficiencies">
+      <div><strong>Броня:</strong> {armor}</div>
+      <div><strong>Оружие:</strong> {weapons}</div>
+    </div>
+
+    <div class="skills-block">
+      <div class="skills-title">Классовые навыки</div>
+      <div class="skills-grid">
+        {classSkills.map((skill) => (
+          <span class="skill-chip">{skill}</span>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .class-stats-box {
+    margin: 1rem 0 1.35rem 0;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-inset);
+  }
+
+  .stat-cell {
+    padding: 0.65rem 0.9rem;
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .stat-cell:last-child {
+    border-right: none;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+  }
+
+  .stat-value {
+    font-family: var(--font-mono);
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .stat-sp .stat-value { color: #1462b3; }
+  .stat-hp .stat-value { color: #c53030; }
+
+  .stats-body {
+    padding: 0.85rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: var(--bg-card);
+  }
+
+  .proficiencies {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1.75rem;
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  .proficiencies strong {
+    color: var(--text-main);
+  }
+
+  .skills-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 0.45rem;
+  }
+
+  .skills-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+    gap: 5px 14px;
+  }
+
+  /* Вместо фальшивых "кнопок" — чистый технический список с маркером */
+  .skill-chip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.85rem;
+    color: var(--text-main);
+    padding: 1px 0;
+  }
+
+  .skill-chip::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background-color: var(--accent);
+    opacity: 0.75;
+    flex-shrink: 0;
+  }
+</style>

@@ -1,0 +1,132 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import RuleAnchorNav from '../../../components/RuleAnchorNav.astro';
+
+export async function getStaticPaths() {
+  const rules = await getCollection('sfRules');
+  return rules.map((rule) => ({
+    params: { id: rule.id },
+    props: { rule },
+  }));
+}
+
+const { rule } = Astro.props;
+const { data } = rule;
+const { Content, headings } = await render(rule);
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Правила">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="rule-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <a href="/sf1e/rules" class="meta-pill meta-pill--link">← Все правила</a>
+          <span class="meta-pill meta-pill--accent">{data.category}</span>
+        </div>
+      </header>
+
+      <RuleAnchorNav headings={headings} />
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .rule-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .meta-pill--link {
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .meta-pill--link:hover {
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .description :global(h2:target),
+  .description :global(h3:target) {
+    background: var(--accent-bg);
+    border-radius: var(--radius-sm);
+    padding-left: 6px;
+    padding-right: 6px;
+    transition: background-color 0.25s ease;
+  }
+</style>

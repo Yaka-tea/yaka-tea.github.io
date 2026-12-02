@@ -1,0 +1,265 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const upgrades = await getCollection('sfArmorUpgrades');
+  return upgrades.map((upgrade) => ({
+    params: { id: upgrade.id },
+    props: { upgrade },
+  }));
+}
+
+const { upgrade } = Astro.props;
+const { data } = upgrade;
+const { Content } = await render(upgrade);
+
+const hasCapacity = data.models.some((m) => m.capacity !== undefined && m.capacity !== '');
+const hasUsage = data.models.some((m) => m.usage !== undefined && m.usage !== '');
+const hasSpecial = data.models.some((m) => m.special !== undefined && m.special !== '');
+
+function formatPrice(val: number | string): string {
+  if (typeof val === 'number') return val.toLocaleString('ru-RU');
+  const cleaned = val.replace(/[\s,]/g, '');
+  if (cleaned !== '' && Number.isFinite(Number(cleaned))) {
+    return Number(cleaned).toLocaleString('ru-RU');
+  }
+  return val;
+}
+
+function formatSpecial(str?: string): string {
+  if (!str) return '—';
+  const escaped = str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  return escaped.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+}
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Улучшения брони">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="upgrade-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <span class="meta-pill meta-pill--accent">Улучшение брони</span>
+        </div>
+      </header>
+
+      <div class="models-table-wrap">
+        <table class="models-table">
+          <thead>
+            <tr>
+              <th>Модель</th>
+              <th class="th-center">Ур.</th>
+              <th class="th-center">Цена</th>
+              <th class="th-center">Ячейки</th>
+              <th>Тип брони</th>
+              <th class="th-center">Вес</th>
+              {hasCapacity && <th class="th-center">Ёмкость</th>}
+              {hasUsage && <th class="th-center">Расход</th>}
+              {hasSpecial && <th>Особое</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {data.models.map((m) => (
+              <tr>
+                <td class="col-model">{m.name}</td>
+                <td class="col-num">{m.level}</td>
+                <td class="col-num">{formatPrice(m.price)}</td>
+                <td class="col-num">{m.slots}</td>
+                <td class="col-text">{m.armorType}</td>
+                <td class="col-num">{m.bulk}</td>
+                {hasCapacity && <td class="col-num">{m.capacity ?? '—'}</td>}
+                {hasUsage && <td class="col-num">{m.usage ?? '—'}</td>}
+                {hasSpecial && <td class="col-text" set:html={formatSpecial(m.special)} />}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .upgrade-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .models-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    margin-bottom: 1.15rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+  }
+
+  .models-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .models-table thead {
+    background: var(--bg-sidebar);
+  }
+
+  .models-table th {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+
+  .models-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .models-table th.th-center {
+    text-align: center;
+  }
+
+  .models-table td {
+    padding: 7px 12px;
+    vertical-align: middle;
+    line-height: 1.38;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .models-table tbody td:first-child {
+    border-left: 3px solid transparent;
+  }
+
+  .models-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .models-table tbody tr:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .models-table tbody tr:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-model {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-text {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .col-text :global(a) {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .col-text :global(a:hover) {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+</style>

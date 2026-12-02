@@ -1,0 +1,144 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const themes = await getCollection('sfThemes');
+  return themes.map((theme) => ({
+    params: { id: theme.id },
+    props: { theme },
+  }));
+}
+
+const { theme } = Astro.props;
+const { data } = theme;
+const { Content } = await render(theme);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="theme-detail-header">
+        {data.image && (
+          <img src={data.image} alt={data.title} class="theme-detail-avatar" />
+        )}
+
+        <div class="theme-detail-meta">
+          <div class="title-row">
+            <div class="title-group">
+              <h1>
+                {data.title}
+                {data.originalTitle && (
+                  <span class="original-title"> ({data.originalTitle})</span>
+                )}
+              </h1>
+              {data.source && (
+                <span class="source-tag" title="Источник">{data.source}</span>
+              )}
+            </div>
+
+            {data.abilityBonus && (
+              <span class="theme-ability-pill" title="Бонус к характеристике">
+                {data.abilityBonus}
+              </span>
+            )}
+          </div>
+
+          {data.description && <p class="theme-lead">{data.description}</p>}
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .theme-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .theme-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+  }
+
+  .theme-detail-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .theme-ability-pill {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .theme-lead {
+    margin: 0.4rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+</style>

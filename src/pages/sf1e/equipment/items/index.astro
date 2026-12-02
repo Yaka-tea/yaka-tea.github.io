@@ -1,0 +1,663 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawItems = await getCollection('sfItems');
+
+const TYPE_ORDER = [
+  'Технологический',
+  'Магический',
+  'Гибридный',
+  'Обычный',
+];
+
+const TYPE_LABELS: Record<string, string> = {
+  'Технологический': 'Технологические предметы',
+  'Магический': 'Магические предметы',
+  'Гибридный': 'Гибридные предметы',
+  'Обычный': 'Обычные предметы',
+};
+
+const itemsData = rawItems.flatMap((item) =>
+  item.data.models.map((m) => ({
+    parentId: item.id,
+    parentTitle: item.data.title,
+    originalTitle: item.data.originalTitle || '',
+    type: item.data.type,
+    source: item.data.source || '',
+    ...m,
+  }))
+);
+
+const presentTypes = [
+  ...TYPE_ORDER.filter((t) => itemsData.some((i) => i.type === t)),
+  ...[...new Set(itemsData.map((i) => i.type))].filter((t) => !TYPE_ORDER.includes(t)),
+];
+
+const allSources = [...new Set(itemsData.map((i) => i.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Предметы" system="sf1e" section="Снаряжение">
+  <div class="items-wrapper">
+    <div class="item-controls">
+      <input
+        type="text"
+        id="item-search"
+        class="item-input"
+        placeholder="Поиск по названию, типу, свойствам..."
+        autocomplete="off"
+      />
+
+      <select id="item-type-filter" class="item-select">
+        <option value="">Все типы</option>
+        {presentTypes.map((t) => <option value={t}>{TYPE_LABELS[t] || t}</option>)}
+      </select>
+
+      <select id="item-source-filter" class="item-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <div class="item-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="item-level-min"
+          class="item-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="item-level-max"
+          class="item-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="item-reset" class="item-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="item-counter" id="item-counter"></div>
+    <div id="items-container"></div>
+  </div>
+
+  <script type="application/json" id="items-data" set:html={JSON.stringify(itemsData)} />
+  <script type="application/json" id="items-type-order" set:html={JSON.stringify(TYPE_ORDER)} />
+  <script type="application/json" id="items-type-labels" set:html={JSON.stringify(TYPE_LABELS)} />
+
+  <script>
+    const allItems = JSON.parse(document.getElementById('items-data')?.textContent || '[]');
+    const typeOrder: string[] = JSON.parse(document.getElementById('items-type-order')?.textContent || '[]');
+    const typeLabels: Record<string, string> = JSON.parse(document.getElementById('items-type-labels')?.textContent || '{}');
+
+    const container = document.getElementById('items-container')!;
+    const counter = document.getElementById('item-counter')!;
+    const searchInput = document.getElementById('item-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('item-type-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('item-source-filter') as HTMLSelectElement;
+    const levelMinInput = document.getElementById('item-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('item-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('item-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    function buildItemUrl(parentId: string): string {
+      const encoded = parentId
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      return `/sf1e/equipment/items/${encoded}`;
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selType = typeFilter.value;
+      const selSource = sourceFilter.value;
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selType || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      // 1. Фильтрация
+      const filtered = allItems.filter((i: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(i.name).includes(q) ||
+          normalizeText(i.originalName).includes(q) ||
+          normalizeText(i.parentTitle).includes(q) ||
+          normalizeText(i.originalTitle).includes(q) ||
+          normalizeText(i.type).includes(q) ||
+          normalizeText(i.special).includes(q);
+        const matchType = !selType || i.type === selType;
+        const matchSource = !selSource || i.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = parseNum(i.level);
+          if (itemLvl < 0) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchType && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allItems.length
+          ? `Всего: ${allItems.length}`
+          : `Найдено: ${filtered.length} из ${allItems.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="item-table-card"><div class="empty-msg">По заданным фильтрам предметы не найдены</div></div>';
+        return;
+      }
+
+      // 2. Группировка по полю type
+      const grouped = new Map<string, any[]>();
+      for (const i of filtered) {
+        if (!grouped.has(i.type)) grouped.set(i.type, []);
+        grouped.get(i.type)!.push(i);
+      }
+
+      const orderedTypes = [
+        ...typeOrder.filter((t) => grouped.has(t)),
+        ...[...grouped.keys()].filter((t) => !typeOrder.includes(t)),
+      ];
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      // 3. Рендер секций
+      let html = '';
+      for (const typeKey of orderedTypes) {
+        const items = grouped.get(typeKey)!;
+        const sectionTitle = typeLabels[typeKey] || typeKey;
+
+        items.sort((a, b) => {
+          const valA = parseNum(a[sortField]);
+          const valB = parseNum(b[sortField]);
+          if (valA !== valB) {
+            return sortDir === 'asc' ? valA - valB : valB - valA;
+          }
+          return a.name.localeCompare(b.name, 'ru');
+        });
+
+        const rowsHtml = items
+          .map((i) => {
+            const url = buildItemUrl(i.parentId);
+            return `
+              <tr data-href="${url}" class="item-row">
+                <td class="col-name">
+                  <a href="${url}" class="item-name-link">${escapeHtml(i.name)}</a>
+                </td>
+                <td class="col-num">${escapeHtml(i.level)}</td>
+                <td class="col-num">${formatPrice(i.price)}</td>
+                <td class="col-num">${escapeHtml(i.hands)}</td>
+                <td class="col-num">${escapeHtml(i.bulk)}</td>
+                <td class="col-num">${escapeHtml(i.capacity)}</td>
+                <td class="col-num">${escapeHtml(i.usage)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        html += `
+          <section class="item-group">
+            <div class="item-divider">
+              <h2 class="divider-title">${escapeHtml(sectionTitle)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="item-table-card">
+              <div class="item-table-scroll">
+                <table class="item-table">
+                  <thead>
+                    <tr>
+                      <th>Предмет</th>
+                      <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                        Ур. <span class="sort-arrow">${lvlArrow}</span>
+                      </th>
+                      <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                        Цена <span class="sort-arrow">${priceArrow}</span>
+                      </th>
+                      <th class="th-center">Руки</th>
+                      <th class="th-center">Вес</th>
+                      <th class="th-center">Ёмк.</th>
+                      <th class="th-center">Расх.</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      typeFilter.value = '';
+      sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.item-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .items-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .item-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .item-input,
+  .item-select,
+  .item-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .item-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .item-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .item-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .item-input:hover,
+  .item-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .item-input:focus,
+  .item-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .item-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .item-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .item-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .item-level-input::-webkit-outer-spin-button,
+  .item-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .item-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .item-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .item-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .item-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .item-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .item-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .item-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .item-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .item-group {
+    margin-bottom: 1.25rem;
+  }
+  .item-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .item-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .item-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .item-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .item-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .item-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .item-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .item-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .item-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .item-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .item-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .item-table th.th-center {
+    text-align: center;
+  }
+
+  .item-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .item-table th.th-sortable:hover,
+  .item-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .item-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .item-row {
+    cursor: pointer;
+  }
+
+  .item-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .item-row:last-child td {
+    border-bottom: none;
+  }
+
+  .item-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .item-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .item-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 220px;
+  }
+
+  .item-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .item-row:hover .item-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  html[data-system="sf1e"] .item-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .item-table th,
+  html[data-system="sf1e"] .item-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .item-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

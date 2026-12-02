@@ -1,0 +1,424 @@
+---
+import { getCollection } from 'astro:content';
+
+interface Props {
+  targetType: string;
+  title: string;
+  height?: string;
+  defaultOpen?: boolean;
+}
+
+const { targetType, title, height = '380px', defaultOpen = true } = Astro.props;
+
+const rawOptions = await getCollection('sfClassOptions', ({ data }) => data.type === targetType);
+
+const optionsData = rawOptions.map((o) => ({
+  id: o.id,
+  title: o.data.title,
+  originalTitle: o.data.originalTitle || '',
+  reqLevel: o.data.reqLevel ?? null,
+  source: o.data.source || '',
+}));
+
+const uniqueSources = [...new Set(optionsData.map((o) => o.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<div
+  class:list={['sf-opt-box', { 'is-collapsed': !defaultOpen }]}
+  style={`--opt-height: ${height};`}
+  data-opt-box
+>
+  <div class="sf-opt-topbar">
+    <button
+      type="button"
+      class="sf-opt-toggle"
+      aria-expanded={defaultOpen ? 'true' : 'false'}
+      data-opt-toggle
+    >
+      <span class="sf-opt-chevron" aria-hidden="true">▾</span>
+      <span class="sf-opt-title-text">{title}</span>
+      <span class="sf-opt-count" data-opt-count>{optionsData.length}</span>
+    </button>
+
+    <div class="sf-opt-controls">
+      <input
+        type="text"
+        class="sf-opt-search"
+        placeholder="Поиск (RU / EN)..."
+        autocomplete="off"
+        data-opt-search
+      />
+
+      {uniqueSources.length > 1 && (
+        <select class="sf-opt-select" data-opt-source>
+          <option value="">Все источники</option>
+          {uniqueSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+    </div>
+  </div>
+
+  <div class="sf-opt-scroll" data-opt-scroll></div>
+
+  <script type="application/json" data-opt-json set:html={JSON.stringify(optionsData)} />
+</div>
+
+<script>
+  function escapeHtml(str: string): string {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  const SOURCE_ABBR: Record<string, string> = {
+    'Core Rulebook': 'CRB',
+    'Character Operations Manual': 'COM',
+    'Armory': 'ARM',
+    'Tech Revolution': 'TR',
+    'Galactic Magic': 'GM',
+    'Interstellar Species': 'IS',
+    'Starfinder Enhanced': 'SFE',
+    'Pact Worlds': 'PW',
+    'Near Space': 'NS',
+    'Alien Archive 1': 'AA1',
+    'Alien Archive 2': 'AA2',
+    'Alien Archive 3': 'AA3',
+    'Alien Archive 4': 'AA4',
+  };
+
+  function shortSource(src: string): string {
+    return SOURCE_ABBR[src] || src;
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-opt-box]').forEach((box) => {
+    const jsonEl = box.querySelector('[data-opt-json]');
+    const allItems = jsonEl ? JSON.parse(jsonEl.textContent || '[]') : [];
+
+    const toggleBtn = box.querySelector<HTMLButtonElement>('[data-opt-toggle]');
+    const scrollArea = box.querySelector('[data-opt-scroll]')!;
+    const searchInput = box.querySelector<HTMLInputElement>('[data-opt-search]')!;
+    const sourceSelect = box.querySelector<HTMLSelectElement>('[data-opt-source]');
+    const countBadge = box.querySelector('[data-opt-count]')!;
+
+    // Логика сворачивания/разворачивания
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const isCollapsed = box.classList.toggle('is-collapsed');
+        toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+      });
+    }
+
+    function renderCard(item: any): string {
+      const safeTitle = escapeHtml(item.title);
+      const safeOrig = escapeHtml(item.originalTitle);
+      const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+      const safeSrc = escapeHtml(item.source);
+      const badgeSrc = escapeHtml(shortSource(item.source));
+
+      const safeHref = item.id.split('/').map(encodeURIComponent).join('/');
+
+      return `
+        <a href="/sf1e/class-options/${safeHref}" class="sf-opt-item" title="${tooltip}">
+          <span class="sf-opt-name">${safeTitle}</span>
+          ${badgeSrc ? `<span class="sf-opt-src" title="${safeSrc}">${badgeSrc}</span>` : ''}
+        </a>
+      `;
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selSrc = sourceSelect ? sourceSelect.value : '';
+
+      if (sourceSelect) {
+        sourceSelect.classList.toggle('has-value', Boolean(selSrc));
+      }
+
+      const filtered = allItems.filter((item: any) => {
+        const nameMatch =
+          !q ||
+          item.title.toLowerCase().includes(q) ||
+          item.originalTitle.toLowerCase().includes(q);
+        const srcMatch = !selSrc || item.source === selSrc;
+        return nameMatch && srcMatch;
+      });
+
+      countBadge.textContent = String(filtered.length);
+
+      if (filtered.length === 0) {
+        scrollArea.innerHTML = `<div class="sf-opt-empty">Ничего не найдено</div>`;
+        return;
+      }
+
+      const byLevel = new Map<number, any[]>();
+      const noLevel: any[] = [];
+
+      filtered.forEach((item: any) => {
+        if (item.reqLevel === null || item.reqLevel === undefined) {
+          noLevel.push(item);
+        } else {
+          if (!byLevel.has(item.reqLevel)) byLevel.set(item.reqLevel, []);
+          byLevel.get(item.reqLevel)!.push(item);
+        }
+      });
+
+      if (byLevel.size === 0) {
+        const cards = noLevel
+          .sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+          .map(renderCard)
+          .join('');
+        scrollArea.innerHTML = `<div class="sf-opt-grid">${cards}</div>`;
+        return;
+      }
+
+      const sortedLevels = [...byLevel.keys()].sort((a, b) => a - b);
+      let html = sortedLevels
+        .map((lvl) => {
+          const cards = byLevel
+            .get(lvl)!
+            .sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+            .map(renderCard)
+            .join('');
+          return `
+            <div class="sf-opt-lvl-group">
+              <div class="sf-opt-lvl-head">Уровень ${lvl}</div>
+              <div class="sf-opt-grid">${cards}</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      if (noLevel.length > 0) {
+        const cards = noLevel
+          .sort((a, b) => a.title.localeCompare(b.title, 'ru'))
+          .map(renderCard)
+          .join('');
+        html += `
+          <div class="sf-opt-lvl-group">
+            <div class="sf-opt-lvl-head">Без требования уровня</div>
+            <div class="sf-opt-grid">${cards}</div>
+          </div>
+        `;
+      }
+
+      scrollArea.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    if (sourceSelect) sourceSelect.addEventListener('change', render);
+    render();
+  });
+</script>
+
+<style is:global>
+  .sf-opt-box {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    margin: 1.25rem 0;
+  }
+
+  .sf-opt-topbar {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    background: var(--bg-inset);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  /* В свёрнутом виде убираем нижнюю границу шапки и прячем контент + фильтры */
+  .sf-opt-box.is-collapsed .sf-opt-topbar {
+    border-bottom: none;
+  }
+
+  .sf-opt-box.is-collapsed .sf-opt-scroll,
+  .sf-opt-box.is-collapsed .sf-opt-controls {
+    display: none;
+  }
+
+  .sf-opt-toggle {
+    background: none;
+    border: none;
+    padding: 2px 4px;
+    margin: -2px auto -2px -4px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    color: var(--text-main);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+    transition: color 0.12s ease;
+  }
+
+  .sf-opt-toggle:hover {
+    color: var(--accent);
+  }
+
+  .sf-opt-chevron {
+    display: inline-block;
+    font-size: 0.85rem;
+    line-height: 1;
+    color: var(--text-muted);
+    transition: transform 0.15s ease;
+  }
+
+  .sf-opt-box.is-collapsed .sf-opt-chevron {
+    transform: rotate(-90deg);
+  }
+
+  .sf-opt-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+  }
+
+  .sf-opt-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    color: var(--accent);
+  }
+
+  .sf-opt-search,
+  .sf-opt-select {
+    height: 28px;
+    padding: 0 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 0.78rem;
+    max-width: 100%;
+  }
+
+  .sf-opt-search {
+    width: 185px;
+    flex: 1 1 140px;
+  }
+
+  .sf-opt-select {
+    max-width: 160px;
+    cursor: pointer;
+  }
+
+  .sf-opt-search:focus,
+  .sf-opt-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .sf-opt-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+  }
+
+  .sf-opt-scroll {
+    max-height: var(--opt-height, 380px);
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    background: var(--bg-card);
+  }
+
+  .sf-opt-lvl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .sf-opt-lvl-head {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-subtle);
+    padding-bottom: 3px;
+  }
+
+  .sf-opt-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(225px, 100%), 1fr));
+    gap: 6px;
+  }
+
+  .description .sf-opt-box .sf-opt-grid a.sf-opt-item,
+  .description .sf-opt-box .sf-opt-grid a.sf-opt-item:visited {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-inset);
+    border: 1px solid var(--border-subtle);
+    color: var(--text-main);
+    text-decoration: none;
+    transition: border-color 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    min-width: 0;
+  }
+
+  .description .sf-opt-box .sf-opt-grid a.sf-opt-item:hover {
+    background: var(--bg-card);
+    border-color: var(--accent);
+    box-shadow: 0 1px 4px var(--accent-bg);
+    text-decoration: none;
+  }
+
+  .sf-opt-name {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sf-opt-item:hover .sf-opt-name {
+    color: var(--accent);
+  }
+
+  .sf-opt-src {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+
+  .sf-opt-empty {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 16px 0;
+  }
+</style>

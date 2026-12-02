@@ -1,0 +1,114 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ClassStatsBox from '../../../components/ClassStatsBox.astro';
+import ClassOptionsBox from '../../../components/ClassOptionsBox.astro';
+
+export async function getStaticPaths() {
+  const classes = await getCollection('sfClasses');
+  return classes.map((cls) => ({
+    params: { id: cls.id },
+    props: { cls },
+  }));
+}
+
+const { cls } = Astro.props;
+const { data } = cls;
+const { Content } = await render(cls);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+
+    <article class="detail-card">
+      <header class="class-detail-header">
+        <div class="class-detail-meta">
+          <div class="title-group">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+            {data.source && (
+              <span class="source-tag" title="Источник">{data.source}</span>
+            )}
+          </div>
+          {data.description && <p class="class-lead">{data.description}</p>}
+        </div>
+      </header>
+
+      <section class="description">
+        <Content components={{ ClassStatsBox, ClassOptionsBox }} />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .class-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .class-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+  }
+
+.class-detail-meta {
+  flex: 1;
+  min-width: 0; /* было 220px */
+}
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .class-lead {
+    margin: 0.35rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+</style>

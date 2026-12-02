@@ -1,0 +1,720 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawArmor = await getCollection('sfArmor');
+
+const GROUP_ORDER = [
+  'Лёгкая броня',
+  'Тяжёлая броня',
+  'Силовая броня',
+];
+
+// Разворачиваем каждую линейку брони в плоский список моделей
+const armorData = rawArmor.flatMap((a) =>
+  a.data.models.map((m) => ({
+    parentId: a.id,
+    parentTitle: a.data.title,
+    originalTitle: a.data.originalTitle || '',
+    group: a.data.group,
+    source: a.data.source || '',
+    ...m,
+  }))
+);
+
+const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Броня" system="sf1e" section="Снаряжение">
+  <div class="armor-wrapper">
+    <div class="armor-controls">
+      <input
+        type="text"
+        id="armor-search"
+        class="armor-input"
+        placeholder="Поиск по названию, свойствам..."
+        autocomplete="off"
+      />
+
+      <select id="armor-group-filter" class="armor-select">
+        <option value="">Все типы брони</option>
+        {GROUP_ORDER.map((g) => <option value={g}>{g}</option>)}
+      </select>
+
+      <select id="armor-source-filter" class="armor-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <div class="armor-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="armor-level-min"
+          class="armor-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="armor-level-max"
+          class="armor-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="armor-reset" class="armor-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="armor-counter" id="armor-counter"></div>
+    <div id="armor-container"></div>
+  </div>
+
+  <script type="application/json" id="armor-data" set:html={JSON.stringify(armorData)} />
+  <script type="application/json" id="armor-group-order" set:html={JSON.stringify(GROUP_ORDER)} />
+
+  <script>
+    const allArmor = JSON.parse(document.getElementById('armor-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(document.getElementById('armor-group-order')?.textContent || '[]');
+
+    const container = document.getElementById('armor-container')!;
+    const counter = document.getElementById('armor-counter')!;
+    const searchInput = document.getElementById('armor-search') as HTMLInputElement;
+    const groupFilter = document.getElementById('armor-group-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('armor-source-filter') as HTMLSelectElement;
+    const levelMinInput = document.getElementById('armor-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('armor-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('armor-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Безопасно парсит числа вроде 126400 или "126,400" для корректной сортировки
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    // Форматирует цену с пробелами между разрядами ("126 400")
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selGroup = groupFilter.value;
+      const selSource = sourceFilter.value;
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      groupFilter.classList.toggle('has-value', Boolean(selGroup));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selGroup || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      // 1. Фильтрация
+      const filtered = allArmor.filter((a: any) => {
+        const matchSearch =
+          !q ||
+          String(a.name ?? '').toLowerCase().includes(q) ||
+          String(a.originalName ?? '').toLowerCase().includes(q) ||
+          String(a.parentTitle ?? '').toLowerCase().includes(q) ||
+          String(a.originalTitle ?? '').toLowerCase().includes(q) ||
+          String(a.special ?? '').toLowerCase().includes(q);
+        const matchGroup = !selGroup || a.group === selGroup;
+        const matchSource = !selSource || a.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = parseNum(a.level);
+          if (itemLvl < 0) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchGroup && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allArmor.length
+          ? `Всего: ${allArmor.length}`
+          : `Найдено: ${filtered.length} из ${allArmor.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="armor-table-card"><div class="empty-msg">По заданным фильтрам броня не найдена</div></div>';
+        return;
+      }
+
+      // 2. Группировка
+      const grouped = new Map<string, any[]>();
+      for (const a of filtered) {
+        if (!grouped.has(a.group)) grouped.set(a.group, []);
+        grouped.get(a.group)!.push(a);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      // 3. Рендер секций
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+        const isPowered = groupName === 'Силовая броня';
+
+        items.sort((a, b) => {
+          const valA = parseNum(a[sortField]);
+          const valB = parseNum(b[sortField]);
+          if (valA !== valB) {
+            return sortDir === 'asc' ? valA - valB : valB - valA;
+          }
+          return a.name.localeCompare(b.name, 'ru');
+        });
+
+        let theadHtml = '';
+        let rowsHtml = '';
+
+        if (isPowered) {
+          // Своя таблица для Силовой брони (с СИЛ, Уроном, Размером и Слотами оружия)
+          theadHtml = `
+            <tr>
+              <th>Модель брони</th>
+              <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                Ур. <span class="sort-arrow">${lvlArrow}</span>
+              </th>
+              <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                Цена <span class="sort-arrow">${priceArrow}</span>
+              </th>
+              <th class="th-center">ЭКБ</th>
+              <th class="th-center">ККБ</th>
+              <th class="th-center">СИЛ</th>
+              <th>Урон</th>
+              <th class="th-center">Скор.</th>
+              <th>Размер</th>
+              <th class="th-center" title="Слоты оружия">Ор.</th>
+              <th class="th-center" title="Ячейки улучшений">Яч.</th>
+              <th class="th-center">Вес</th>
+            </tr>
+          `;
+
+          rowsHtml = items
+            .map(
+              (a) => `
+                <tr data-href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-row">
+                  <td class="col-name">
+                    <a href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-name-link">${escapeHtml(a.name)}</a>
+                  </td>
+                  <td class="col-num">${escapeHtml(a.level)}</td>
+                  <td class="col-num">${formatPrice(a.price)}</td>
+                  <td class="col-ac">${escapeHtml(a.eac)}</td>
+                  <td class="col-ac">${escapeHtml(a.kac)}</td>
+                  <td class="col-num">${escapeHtml(a.strength ?? '—')}</td>
+                  <td class="col-damage">${escapeHtml(a.damage ?? '—')}</td>
+                  <td class="col-num">${escapeHtml(a.speed)}</td>
+                  <td class="col-text">${escapeHtml(a.size ?? '—')}</td>
+                  <td class="col-num">${escapeHtml(a.weaponSlots ?? '—')}</td>
+                  <td class="col-num">${escapeHtml(a.upgradeSlots ?? '—')}</td>
+                  <td class="col-num">${escapeHtml(a.bulk)}</td>
+                </tr>
+              `
+            )
+            .join('');
+        } else {
+          // Стандартная таблица для Лёгкой и Тяжёлой брони
+          theadHtml = `
+            <tr>
+              <th>Модель брони</th>
+              <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                Ур. <span class="sort-arrow">${lvlArrow}</span>
+              </th>
+              <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                Цена <span class="sort-arrow">${priceArrow}</span>
+              </th>
+              <th class="th-center">ЭКБ</th>
+              <th class="th-center">ККБ</th>
+              <th class="th-center" title="Максимальный бонус Ловкости">Макс. ЛОВ</th>
+              <th class="th-center" title="Штраф за доспехи">Штраф</th>
+              <th class="th-center" title="Изменение скорости">Скорость</th>
+              <th class="th-center" title="Ячейки улучшений">Ячейки</th>
+              <th class="th-center">Вес</th>
+            </tr>
+          `;
+
+          rowsHtml = items
+            .map(
+              (a) => `
+                <tr data-href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-row">
+                  <td class="col-name">
+                    <a href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-name-link">${escapeHtml(a.name)}</a>
+                  </td>
+                  <td class="col-num">${escapeHtml(a.level)}</td>
+                  <td class="col-num">${formatPrice(a.price)}</td>
+                  <td class="col-ac">${escapeHtml(a.eac)}</td>
+                  <td class="col-ac">${escapeHtml(a.kac)}</td>
+                  <td class="col-num">${escapeHtml(a.maxDex)}</td>
+                  <td class="col-num">${escapeHtml(a.acp)}</td>
+                  <td class="col-num">${escapeHtml(a.speed)}</td>
+                  <td class="col-num">${escapeHtml(a.upgradeSlots ?? 0)}</td>
+                  <td class="col-num">${escapeHtml(a.bulk)}</td>
+                </tr>
+              `
+            )
+            .join('');
+        }
+
+        html += `
+          <section class="armor-group">
+            <div class="armor-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="armor-table-card">
+              <div class="armor-table-scroll">
+                <table class="armor-table">
+                  <thead>${theadHtml}</thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    groupFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      groupFilter.value = '';
+      sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.armor-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .armor-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .armor-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .armor-input,
+  .armor-select,
+  .armor-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .armor-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .armor-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .armor-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .armor-input:hover,
+  .armor-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .armor-input:focus,
+  .armor-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .armor-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .armor-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .armor-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .armor-level-input::-webkit-outer-spin-button,
+  .armor-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .armor-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .armor-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .armor-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .armor-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .armor-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .armor-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .armor-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .armor-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .armor-group {
+    margin-bottom: 1.25rem;
+  }
+  .armor-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .armor-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .armor-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .armor-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .armor-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .armor-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .armor-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .armor-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .armor-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .armor-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .armor-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .armor-table th.th-center {
+    text-align: center;
+  }
+
+  .armor-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .armor-table th.th-sortable:hover,
+  .armor-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .armor-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .armor-row {
+    cursor: pointer;
+  }
+
+  .armor-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .armor-row:last-child td {
+    border-bottom: none;
+  }
+
+  .armor-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .armor-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .armor-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 210px;
+  }
+
+  .armor-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .armor-row:hover .armor-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  /* ЭКБ и ККБ чуть выделены, как урон в таблице оружия */
+  .col-ac {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-main);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-damage {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .col-text {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  html[data-system="sf1e"] .armor-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .armor-table th,
+  html[data-system="sf1e"] .armor-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .armor-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

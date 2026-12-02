@@ -1,0 +1,716 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawAugmentations = await getCollection('sfAugmentations');
+
+const GROUP_ORDER = [
+  'Кибернетика',
+  'Биотех',
+  'Личные улучшения',
+  'Некрографты',
+  'Магитех',
+  'Биомоды',
+];
+
+const augmentationsData = rawAugmentations.flatMap((a) =>
+  a.data.models.map((m) => ({
+    parentId: a.id,
+    parentTitle: a.data.title,
+    originalTitle: a.data.originalTitle || '',
+    group: a.data.group,
+    itemType: a.data.itemType || '',
+    source: a.data.source || '',
+    ...m,
+    // Если у модели не задана своя система — берём общую из шапки файла
+    system: m.system || a.data.system || '—',
+  }))
+);
+
+// Показываем в фильтре только те типы аугментаций, которые реально добавлены в базу
+const presentGroups = [
+  ...GROUP_ORDER.filter((g) => augmentationsData.some((a) => a.group === g)),
+  ...[...new Set(augmentationsData.map((a) => a.group))].filter((g) => !GROUP_ORDER.includes(g)),
+];
+
+const allSystems = [
+  ...new Set(augmentationsData.map((a) => a.system).filter((s) => s && s !== '—')),
+].sort((a, b) => a.localeCompare(b, 'ru'));
+
+const allSources = [...new Set(augmentationsData.map((a) => a.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Аугментации" system="sf1e" section="Снаряжение">
+  <div class="aug-wrapper">
+    <div class="aug-controls">
+      <input
+        type="text"
+        id="aug-search"
+        class="aug-input"
+        placeholder="Поиск по названию, системе, типу..."
+        autocomplete="off"
+      />
+
+      <select id="aug-group-filter" class="aug-select">
+        <option value="">Все типы</option>
+        {presentGroups.map((g) => <option value={g}>{g}</option>)}
+      </select>
+
+      <select id="aug-system-filter" class="aug-select">
+        <option value="">Все системы</option>
+        {allSystems.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <select id="aug-source-filter" class="aug-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <div class="aug-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="aug-level-min"
+          class="aug-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="aug-level-max"
+          class="aug-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="aug-reset" class="aug-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="aug-counter" id="aug-counter"></div>
+    <div id="aug-container"></div>
+  </div>
+
+  <script type="application/json" id="aug-data" set:html={JSON.stringify(augmentationsData)} />
+  <script type="application/json" id="aug-group-order" set:html={JSON.stringify(GROUP_ORDER)} />
+
+  <script>
+    const allAugs = JSON.parse(document.getElementById('aug-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(document.getElementById('aug-group-order')?.textContent || '[]');
+
+    const container = document.getElementById('aug-container')!;
+    const counter = document.getElementById('aug-counter')!;
+    const searchInput = document.getElementById('aug-search') as HTMLInputElement;
+    const groupFilter = document.getElementById('aug-group-filter') as HTMLSelectElement;
+    const systemFilter = document.getElementById('aug-system-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('aug-source-filter') as HTMLSelectElement;
+    const levelMinInput = document.getElementById('aug-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('aug-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('aug-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selGroup = groupFilter.value;
+      const selSystem = systemFilter.value;
+      const selSource = sourceFilter.value;
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      groupFilter.classList.toggle('has-value', Boolean(selGroup));
+      systemFilter.classList.toggle('has-value', Boolean(selSystem));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selGroup || selSystem || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      // 1. Фильтрация
+      const filtered = allAugs.filter((a: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(a.name).includes(q) ||
+          normalizeText(a.originalName).includes(q) ||
+          normalizeText(a.parentTitle).includes(q) ||
+          normalizeText(a.originalTitle).includes(q) ||
+          normalizeText(a.system).includes(q) ||
+          normalizeText(a.itemType).includes(q) ||
+          normalizeText(a.ability).includes(q);
+        const matchGroup = !selGroup || a.group === selGroup;
+        const matchSystem = !selSystem || a.system === selSystem;
+        const matchSource = !selSource || a.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = parseNum(a.level);
+          if (itemLvl < 0) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchGroup && matchSystem && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allAugs.length
+          ? `Всего: ${allAugs.length}`
+          : `Найдено: ${filtered.length} из ${allAugs.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="aug-table-card"><div class="empty-msg">По заданным фильтрам аугментации не найдены</div></div>';
+        return;
+      }
+
+      // 2. Группировка
+      const grouped = new Map<string, any[]>();
+      for (const a of filtered) {
+        if (!grouped.has(a.group)) grouped.set(a.group, []);
+        grouped.get(a.group)!.push(a);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      // 3. Рендер секций
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+        const isPersonal = groupName === 'Личные улучшения';
+
+        items.sort((a, b) => {
+          const valA = parseNum(a[sortField]);
+          const valB = parseNum(b[sortField]);
+          if (valA !== valB) {
+            return sortDir === 'asc' ? valA - valB : valB - valA;
+          }
+          return a.name.localeCompare(b.name, 'ru');
+        });
+
+        let theadHtml = '';
+        let rowsHtml = '';
+
+        if (isPersonal) {
+          // Своя шапка для «Личных улучшений» (бонус к характеристике + тип предмета)
+          theadHtml = `
+            <tr>
+              <th>Улучшение</th>
+              <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                Ур. <span class="sort-arrow">${lvlArrow}</span>
+              </th>
+              <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                Цена <span class="sort-arrow">${priceArrow}</span>
+              </th>
+              <th class="th-center">Характеристика</th>
+              <th>Тип</th>
+            </tr>
+          `;
+
+          rowsHtml = items
+            .map(
+              (a) => `
+                <tr data-href="/sf1e/equipment/augmentations/${encodeURIComponent(a.parentId)}" class="aug-row">
+                  <td class="col-name">
+                    <a href="/sf1e/equipment/augmentations/${encodeURIComponent(a.parentId)}" class="aug-name-link">${escapeHtml(a.name)}</a>
+                  </td>
+                  <td class="col-num">${escapeHtml(a.level)}</td>
+                  <td class="col-num">${formatPrice(a.price)}</td>
+                  <td class="col-bonus">${escapeHtml(a.ability ?? '—')}</td>
+                  <td class="col-system">${escapeHtml(a.itemType || '—')}</td>
+                </tr>
+              `
+            )
+            .join('');
+        } else {
+          // Стандартная таблица для Кибернетики, Биотеха, Некрографтов и т.д.
+          theadHtml = `
+            <tr>
+              <th>Аугментация</th>
+              <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                Ур. <span class="sort-arrow">${lvlArrow}</span>
+              </th>
+              <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                Цена <span class="sort-arrow">${priceArrow}</span>
+              </th>
+              <th>Система</th>
+            </tr>
+          `;
+
+          rowsHtml = items
+            .map(
+              (a) => `
+                <tr data-href="/sf1e/equipment/augmentations/${encodeURIComponent(a.parentId)}" class="aug-row">
+                  <td class="col-name">
+                    <a href="/sf1e/equipment/augmentations/${encodeURIComponent(a.parentId)}" class="aug-name-link">${escapeHtml(a.name)}</a>
+                  </td>
+                  <td class="col-num">${escapeHtml(a.level)}</td>
+                  <td class="col-num">${formatPrice(a.price)}</td>
+                  <td class="col-system">${escapeHtml(a.system)}</td>
+                </tr>
+              `
+            )
+            .join('');
+        }
+
+        html += `
+          <section class="aug-group">
+            <div class="aug-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="aug-table-card">
+              <div class="aug-table-scroll">
+                <table class="aug-table">
+                  <thead>${theadHtml}</thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    groupFilter.addEventListener('change', render);
+    systemFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      groupFilter.value = '';
+      systemFilter.value = '';
+      sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.aug-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .aug-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .aug-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .aug-input,
+  .aug-select,
+  .aug-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .aug-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .aug-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .aug-select {
+    flex: 1;
+    min-width: 135px;
+    cursor: pointer;
+  }
+
+  .aug-input:hover,
+  .aug-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .aug-input:focus,
+  .aug-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .aug-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .aug-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .aug-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .aug-level-input::-webkit-outer-spin-button,
+  .aug-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .aug-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .aug-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .aug-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .aug-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .aug-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .aug-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .aug-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .aug-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .aug-group {
+    margin-bottom: 1.25rem;
+  }
+  .aug-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .aug-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .aug-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .aug-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .aug-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .aug-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .aug-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .aug-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .aug-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .aug-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .aug-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .aug-table th.th-center {
+    text-align: center;
+  }
+
+  .aug-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .aug-table th.th-sortable:hover,
+  .aug-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .aug-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .aug-row {
+    cursor: pointer;
+  }
+
+  .aug-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .aug-row:last-child td {
+    border-bottom: none;
+  }
+
+  .aug-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .aug-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .aug-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 220px;
+  }
+
+  .aug-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .aug-row:hover .aug-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-bonus {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-main);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-system {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  html[data-system="sf1e"] .aug-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .aug-table th,
+  html[data-system="sf1e"] .aug-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .aug-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

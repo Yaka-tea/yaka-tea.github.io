@@ -1,0 +1,364 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawMonsters = await getCollection('bestiary');
+
+const monstersData = rawMonsters.map((m) => ({
+  id: m.id,
+  title: m.data.title,
+  originalTitle: m.data.originalTitle || '',
+  cr: m.data.cr,
+  alignment: m.data.alignment || '',
+  size: m.data.size || '',
+  type: m.data.type,
+  hp: m.data.hp ?? null,
+  ac: m.data.ac ?? null,
+  image: m.data.image || '',
+  source: m.data.source,
+}));
+
+const uniqueTypes = [...new Set(monstersData.map((m) => m.type))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Бестиарий">
+  <div class="bestiary-wrapper">
+    <div class="bestiary-controls">
+      <input
+        type="text"
+        placeholder="Поиск существа (RU / EN)..."
+        class="bestiary-search"
+        id="bestiary-search"
+        autocomplete="off"
+      />
+
+      <select class="bestiary-select" id="bestiary-type-filter">
+        <option value="">Все типы</option>
+        {uniqueTypes.map((t) => <option value={t.toLowerCase()}>{t}</option>)}
+      </select>
+
+      <select class="bestiary-select" id="bestiary-sort">
+        <option value="cr-asc">ПО: по возрастанию</option>
+        <option value="cr-desc">ПО: по убыванию</option>
+        <option value="name-asc">Имя: А → Я</option>
+      </select>
+    </div>
+
+    <div class="bestiary-counter" id="bestiary-counter"></div>
+    <div class="bestiary-grid" id="bestiary-grid"></div>
+  </div>
+
+  <script type="application/json" id="bestiary-data" set:html={JSON.stringify(monstersData)} />
+
+  <script>
+    const dataEl = document.getElementById('bestiary-data');
+    const allMonsters = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+    const grid = document.getElementById('bestiary-grid')!;
+    const counter = document.getElementById('bestiary-counter')!;
+    const searchInput = document.getElementById('bestiary-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('bestiary-type-filter') as HTMLSelectElement;
+    const sortSelect = document.getElementById('bestiary-sort') as HTMLSelectElement;
+
+    // Переводит "1/2" в 0.5 для корректной сортировки по ПО
+    function parseCR(val: string | number): number {
+      if (val === undefined || val === null || val === '') return -1;
+      const str = String(val).trim();
+      if (str.includes('/')) {
+        const [num, den] = str.split('/').map(Number);
+        return den ? num / den : -1;
+      }
+      const num = Number(str);
+      return isNaN(num) ? -1 : num;
+    }
+
+    // Цвета акцента по типу существа (из твоего Obsidian)
+    function getTypeColor(typeStr: string): string {
+      if (!typeStr) return '#7f8c8d';
+      const t = typeStr.toLowerCase();
+      if (t.includes('нежить')) return '#8e44ad';
+      if (t.includes('конструкт')) return '#607d8b';
+      if (t.includes('гуманоид')) return '#2980b9';
+      if (t.includes('монстр') || t.includes('чудовище')) return '#c0392b';
+      if (t.includes('аберрац')) return '#9b59b6';
+      if (t.includes('зверь') || t.includes('животн')) return '#d35400';
+      if (t.includes('растен')) return '#27ae60';
+      if (t.includes('слизь')) return '#16a085';
+      if (t.includes('потусторон') || t.includes('демон') || t.includes('дьявол')) return '#e84393';
+      if (t.includes('дракон')) return '#e67e22';
+      if (t.includes('фея')) return '#00cec9';
+      return '#7f8c8d';
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selectedType = typeFilter.value;
+      const sortMode = sortSelect.value;
+
+      const filtered = allMonsters.filter((m: any) => {
+        const nameMatch =
+          !q ||
+          m.title.toLowerCase().includes(q) ||
+          m.originalTitle.toLowerCase().includes(q);
+        const typeMatch = !selectedType || m.type.toLowerCase() === selectedType;
+        return nameMatch && typeMatch;
+      });
+
+      filtered.sort((a: any, b: any) => {
+        const crA = parseCR(a.cr);
+        const crB = parseCR(b.cr);
+        if (sortMode === 'cr-asc') {
+          return crA !== crB ? crA - crB : a.title.localeCompare(b.title, 'ru');
+        }
+        if (sortMode === 'cr-desc') {
+          return crA !== crB ? crB - crA : a.title.localeCompare(b.title, 'ru');
+        }
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      counter.textContent = `Показано существ: ${filtered.length} из ${allMonsters.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">Существа не найдены</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((m: any) => {
+          const accentColor = getTypeColor(m.type);
+          const metaLine = [m.alignment, m.size, m.type].filter(Boolean).join(' • ');
+
+          const stats: string[] = [];
+          if (m.hp !== null) stats.push(`<span class="m-stat stat-hp">ПЗ ${m.hp}</span>`);
+          if (m.ac !== null) stats.push(`<span class="m-stat stat-ac">КБ ${m.ac}</span>`);
+
+          const imageHtml = m.image
+            ? `<div class="monster-image"><img src="${m.image}" alt="${m.title}" loading="lazy" /></div>`
+            : `<div class="monster-image placeholder"><span>Нет фото</span></div>`;
+
+          return `
+            <a href="/pf1e/bestiary/${m.id}" class="monster-card" style="--monster-accent: ${accentColor};">
+              ${imageHtml}
+              <div class="monster-info">
+                <div class="monster-top">
+                  <div class="monster-header">
+                    <span class="monster-name" title="${m.title}${m.originalTitle ? ` (${m.originalTitle})` : ''}">${m.title}</span>
+                    <span class="cr-badge">ПО ${m.cr}</span>
+                  </div>
+                  ${metaLine ? `<span class="monster-type" title="${metaLine}">${metaLine}</span>` : ''}
+                </div>
+                ${m.source ? `<span class="monster-source">${m.source}</span>` : ''}
+                ${stats.length > 0 ? `<div class="monster-stats">${stats.join('')}</div>` : ''}
+              </div>
+            </a>
+          `;
+        })
+        .join('');
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    sortSelect.addEventListener('change', render);
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .bestiary-wrapper {
+    width: 100%;
+  }
+
+  .bestiary-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .bestiary-search,
+  .bestiary-select {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s;
+  }
+  .bestiary-search {
+    flex: 2;
+    min-width: 200px;
+  }
+  .bestiary-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+  .bestiary-search:focus,
+  .bestiary-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .bestiary-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .bestiary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 8px;
+  }
+
+  .monster-card {
+    display: flex;
+    align-items: stretch;
+    height: 88px;
+    padding-right: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--monster-accent, var(--accent));
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--text-main);
+    overflow: hidden;
+    transition: border-color 0.12s, background-color 0.12s;
+  }
+  .monster-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--monster-accent, var(--accent));
+  }
+
+  .monster-image {
+    width: 86px;
+    height: 100%;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background: var(--bg-sidebar);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .monster-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+  }
+  .monster-card:hover .monster-image img {
+    transform: scale(1.05);
+  }
+  .monster-image.placeholder {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .monster-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+
+  .monster-top {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .monster-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .monster-name {
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--text-main);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .monster-card:hover .monster-name {
+    color: var(--monster-accent, var(--accent));
+  }
+
+  .cr-badge {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: var(--monster-accent, var(--accent));
+    color: #ffffff;
+    text-transform: uppercase;
+    line-height: 1.15;
+  }
+
+  .monster-type {
+    font-size: 0.68rem;
+    color: var(--monster-accent, var(--text-muted));
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .monster-source {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .monster-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .m-stat {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.1;
+  }
+  .stat-hp {
+    background: rgba(231, 76, 60, 0.16);
+    color: #e74c3c;
+    border: 1px solid rgba(231, 76, 60, 0.32);
+  }
+  .stat-ac {
+    background: rgba(149, 165, 166, 0.16);
+    color: var(--text-secondary);
+    border: 1px solid rgba(149, 165, 166, 0.32);
+  }
+</style>

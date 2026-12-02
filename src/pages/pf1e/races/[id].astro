@@ -1,0 +1,111 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const races = await getCollection('races');
+  return races.map((race) => ({
+    params: { id: race.id },
+    props: { race },
+  }));
+}
+
+const { race } = Astro.props;
+const { data } = race;
+const { Content } = await render(race);
+---
+
+<BaseLayout title={data.title}>
+  <div class="detail-page">
+    <nav class="breadcrumb">
+      <a href="/pf1e/races" class="back-link">← К списку рас</a>
+    </nav>
+
+    <article class="detail-card">
+      <header class="race-detail-header">
+        {data.image && (
+          <img src={data.image} alt={data.title} class="race-detail-avatar" />
+        )}
+        <div class="race-detail-meta">
+          <h1>
+            {data.title} <span class="original-title">({data.originalTitle})</span>
+          </h1>
+          <div class="meta-pills">
+            <span class="meta-pill">Размер: {data.size}</span>
+            <span class="meta-pill">Скорость: {data.speed} фт.</span>
+            {data.rp !== undefined && <span class="meta-pill">{data.rp} RP</span>}
+          </div>
+          <p class="ability-line">
+            <strong>Характеристики:</strong> {data.abilityModifiers}
+          </p>
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+
+      <footer class="detail-footer">
+        <span>Источник: {data.source}</span>
+      </footer>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .race-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .race-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    flex-shrink: 0;
+  }
+  .race-detail-meta {
+    flex: 1;
+    min-width: 220px;
+  }
+  h1 {
+    margin: 0 0 0.4rem 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 0.5rem;
+  }
+  .meta-pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    padding: 1px 7px;
+    border-radius: var(--radius-sm);
+  }
+  .ability-line {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+  }
+  .ability-line strong {
+    color: var(--text-main);
+  }
+</style>

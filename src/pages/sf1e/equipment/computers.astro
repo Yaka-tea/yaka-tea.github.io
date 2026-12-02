@@ -1,0 +1,987 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import {
+  COMPUTER_TIERS,
+  COMPUTER_FEATURES,
+  FEATURE_GROUP_ORDER,
+} from '../../../data/sf1e/computers';
+
+const allSources = [...new Set(COMPUTER_FEATURES.map((f) => f.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Компьютеры" system="sf1e" section="Снаряжение">
+  <div class="comp-wrapper">
+    <!-- 1. СВОРАЧИВАЕМЫЕ ПРАВИЛА И ОСНОВЫ -->
+    <details class="comp-rules-card">
+      <summary class="comp-rules-summary">
+        <span class="comp-rules-chevron">▸</span>
+        <span class="comp-rules-title">Основы и правила компьютерных систем</span>
+        <span class="comp-rules-hint">Тир · Интерфейс · Вес · Доступ и Root · Взлом</span>
+      </summary>
+      <div class="comp-rules-body">
+        <div class="comp-rules-grid">
+          <div class="comp-rule-item">
+            <h3>Тир и взлом</h3>
+            <p>
+              Тир (от 1 до 10) определяет технологическую сложность системы. Эффективный уровень предмета равен
+              <strong>2 × тир</strong> (или 1 для тира 0 и ниже). Базовая СЛ взлома проверкой Компьютеров равна
+              <strong>13 + 4 × тир</strong>.
+            </p>
+            <p>
+              Рабочая станция тира 3, подключённая к мейнфрейму тира 10, даёт доступ лишь к выделенным ей компонентам —
+              для контроля всего мейнфрейма всё равно придётся взламывать защиту тира 10.
+            </p>
+          </div>
+
+          <div class="comp-rule-item">
+            <h3>Размер и вес</h3>
+            <p>
+              Базовый вес компьютера равен <strong>тир²</strong>. Компьютеры с лёгким (Л) или незначительным (—) весом
+              можно носить на запястье или крепить к коммуникатору; с весом 1+ нужно держать в руках или ставить на
+              поверхность; с весом 25+ не переносны и монтируются стационарно. Уменьшить размер позволяет улучшение
+              «Миниатюризация».
+            </p>
+          </div>
+
+          <div class="comp-rule-item">
+            <h3>Пользовательский интерфейс</h3>
+            <p>
+              Клавиатура, экран, микрофон и динамики идут бесплатно (до 10 интерфейсов на 1 единицу веса). Интерфейсом
+              может служить и коммуникатор или другой компьютер. Без интерфейса к системе можно подключиться набором для
+              взлома при физическом контакте или через связанную инфосферу.
+            </p>
+          </div>
+
+          <div class="comp-rule-item">
+            <h3>Доступ и Root-доступ</h3>
+            <p>
+              <strong>Обычный доступ</strong> позволяет пользоваться базовыми функциями, связью, бытовыми устройствами и
+              незащищёнными данными. <strong>Root-доступ</strong> открывает все модули, защищённые данные и управление
+              контрмерами. Получить root-доступ можно при покупке, от другого root-пользователя или взломав систему с
+              превышением СЛ на <strong>20 и более</strong>.
+            </p>
+          </div>
+
+          <div class="comp-rule-item">
+            <h3>Защищённые системы</h3>
+            <p>
+              Обычно используют двухфакторную проверку: физический <strong>ключ безопасности</strong> и
+              <strong>пароль</strong>. Наличие ключа или пароля даёт <strong>+5 к проверке Компьютеров</strong> на взлом
+              за каждый из них. Однако при провале такой проверки на 5+ система автоматически блокирует скомпрометированные
+              учётные данные.
+            </p>
+          </div>
+
+          <div class="comp-rule-item">
+            <h3>Базовые функции, модули и контрмеры</h3>
+            <p>
+              Базовые функции (расчёты, приложения, простое «вкл/выкл» для дверей, камер, пожаротушения) добавляются
+              проверкой Компьютеров (СЛ 10). Количество <strong>модулей</strong> и <strong>улучшений</strong> не
+              ограничено (однотипные бонусы не складываются). Максимум <strong>контрмер</strong> равен
+              <strong>тиру компьютера</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 2. ТАБЛИЦА 7–22: ТИРЫ КОМПЬЮТЕРОВ -->
+    <section class="comp-section">
+      <div class="comp-divider">
+        <h2 class="divider-title">Тиры компьютеров</h2>
+        <span class="divider-line"></span>
+        <span class="divider-hint">Нажмите на тир, чтобы пересчитать цены модулей ниже</span>
+      </div>
+
+      <div class="comp-table-card">
+        <div class="comp-table-scroll">
+          <table class="comp-table" id="tiers-table">
+            <thead>
+              <tr>
+                <th class="th-center">Тир</th>
+                <th class="th-center">Ур. предмета</th>
+                <th class="th-center">Базовая цена</th>
+                <th class="th-center">Базовый вес</th>
+                <th class="th-center">СЛ взлома</th>
+                <th class="th-center">Макс. контрмер</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPUTER_TIERS.map((t) => (
+                <tr class="tier-row" data-tier={t.tier} title={`Рассчитать цены модулей для компьютера Тира ${t.tier}`}>
+                  <td class="col-tier">Тир {t.tier}</td>
+                  <td class="col-num">{t.itemLevel}</td>
+                  <td class="col-num col-strong">{t.price.toLocaleString('ru-RU')} кр.</td>
+                  <td class="col-num">{t.bulk}</td>
+                  <td class="col-num col-strong">{t.hackDc}</td>
+                  <td class="col-num">{t.maxCountermeasures}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. МОДУЛИ, УЛУЧШЕНИЯ И КОНТРМЕРЫ -->
+    <section class="comp-section">
+      <div class="comp-controls">
+        <input
+          type="text"
+          id="comp-search"
+          class="comp-input"
+          placeholder="Поиск по модулям, улучшениям, контрмерам..."
+          autocomplete="off"
+        />
+
+        <select id="comp-group-filter" class="comp-select">
+          <option value="">Все разделы</option>
+          {FEATURE_GROUP_ORDER.map((g) => <option value={g}>{g}</option>)}
+        </select>
+
+        <select id="comp-tier-select" class="comp-select" title="Рассчитать процентные цены для выбранного тира">
+          <option value="">Цена: базовая (%)</option>
+          {COMPUTER_TIERS.map((t) => (
+            <option value={t.tier}>Тир {t.tier} ({t.price.toLocaleString('ru-RU')} кр.)</option>
+          ))}
+        </select>
+
+        <select id="comp-source-filter" class="comp-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+
+        <button type="button" id="comp-toggle-all" class="comp-action-btn" title="Развернуть или свернуть все описания">
+          Развернуть все
+        </button>
+
+        <button type="button" id="comp-reset" class="comp-reset-btn" title="Сбросить все фильтры">
+          ✕
+        </button>
+      </div>
+
+      <div class="comp-counter" id="comp-counter"></div>
+      <div id="comp-features-container"></div>
+    </section>
+  </div>
+
+  <script type="application/json" id="comp-tiers-data" set:html={JSON.stringify(COMPUTER_TIERS)} />
+  <script type="application/json" id="comp-features-data" set:html={JSON.stringify(COMPUTER_FEATURES)} />
+  <script type="application/json" id="comp-group-order" set:html={JSON.stringify(FEATURE_GROUP_ORDER)} />
+
+  <script>
+    const tiers = JSON.parse(document.getElementById('comp-tiers-data')?.textContent || '[]');
+    const allFeatures = JSON.parse(document.getElementById('comp-features-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(document.getElementById('comp-group-order')?.textContent || '[]');
+
+    const tierPriceMap = new Map<number, number>(tiers.map((t: any) => [t.tier, t.price]));
+
+    const tiersTable = document.getElementById('tiers-table')!;
+    const container = document.getElementById('comp-features-container')!;
+    const counter = document.getElementById('comp-counter')!;
+    const searchInput = document.getElementById('comp-search') as HTMLInputElement;
+    const groupFilter = document.getElementById('comp-group-filter') as HTMLSelectElement;
+    const tierSelect = document.getElementById('comp-tier-select') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('comp-source-filter') as HTMLSelectElement;
+    const toggleAllBtn = document.getElementById('comp-toggle-all') as HTMLButtonElement;
+    const resetBtn = document.getElementById('comp-reset')!;
+
+    const expandedIds = new Set<string>();
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function formatRichText(str: unknown): string {
+      const escaped = escapeHtml(str);
+      return escaped
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
+    function formatCredits(amount: number): string {
+      return `${Math.round(amount).toLocaleString('ru-RU')} кр.`;
+    }
+
+    function computeFeaturePrice(f: any, selectedTier: number | null): { text: string; isCalculated: boolean } {
+      if (selectedTier !== null) {
+        const basePrice = tierPriceMap.get(selectedTier);
+        if (basePrice !== undefined) {
+          if (typeof f.pricePercent === 'number') {
+            const val = (basePrice * f.pricePercent) / 100;
+            const suffix = f.priceSuffix ? f.priceSuffix : '';
+            return { text: `${formatCredits(val)}${suffix}`, isCalculated: true };
+          }
+          if (Array.isArray(f.pricePercents) && f.pricePercents.length > 0) {
+            const minVal = (basePrice * Math.min(...f.pricePercents)) / 100;
+            const maxVal = (basePrice * Math.max(...f.pricePercents)) / 100;
+            return {
+              text: `${Math.round(minVal).toLocaleString('ru-RU')} – ${formatCredits(maxVal)}`,
+              isCalculated: true,
+            };
+          }
+        }
+      }
+      return { text: f.priceText, isCalculated: false };
+    }
+
+    function syncTierRowHighlight(selectedTier: number | null) {
+      tiersTable.querySelectorAll('tr.tier-row').forEach((row) => {
+        const rowTier = Number((row as HTMLElement).dataset.tier);
+        row.classList.toggle('is-selected', selectedTier !== null && rowTier === selectedTier);
+      });
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selGroup = groupFilter.value;
+      const selTier = tierSelect.value !== '' ? Number(tierSelect.value) : null;
+      const selSource = sourceFilter.value;
+
+      syncTierRowHighlight(selTier);
+
+      groupFilter.classList.toggle('has-value', Boolean(selGroup));
+      tierSelect.classList.toggle('has-value', selTier !== null);
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selGroup || selTier !== null || selSource));
+
+      const filtered = allFeatures.filter((f: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(f.name).includes(q) ||
+          normalizeText(f.originalName).includes(q) ||
+          normalizeText(f.shortDesc).includes(q) ||
+          (Array.isArray(f.description) && f.description.some((p: string) => normalizeText(p).includes(q)));
+        const matchGroup = !selGroup || f.group === selGroup;
+        const matchSource = !selSource || f.source === selSource;
+        return matchSearch && matchGroup && matchSource;
+      });
+
+      counter.textContent =
+        filtered.length === allFeatures.length
+          ? `Всего компонентов: ${allFeatures.length}`
+          : `Найдено: ${filtered.length} из ${allFeatures.length}`;
+
+      const allExpanded = filtered.length > 0 && filtered.every((f: any) => expandedIds.has(f.id));
+      toggleAllBtn.textContent = allExpanded ? 'Свернуть все' : 'Развернуть все';
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="comp-table-card"><div class="empty-msg">По заданным фильтрам компоненты не найдены</div></div>';
+        return;
+      }
+
+      const grouped = new Map<string, any[]>();
+      for (const f of filtered) {
+        if (!grouped.has(f.group)) grouped.set(f.group, []);
+        grouped.get(f.group)!.push(f);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+
+        const rowsHtml = items
+          .map((f) => {
+            const isOpen = expandedIds.has(f.id);
+            const { text: priceDisplay, isCalculated } = computeFeaturePrice(f, selTier);
+            const basePrice = selTier !== null ? tierPriceMap.get(selTier) : undefined;
+
+            let detailsHtml = '';
+            if (isOpen) {
+              const paragraphs = (f.description || [])
+                .map((p: string) => `<p>${formatRichText(p)}</p>`)
+                .join('');
+
+              let subTableHtml = '';
+              if (f.subTable) {
+                const subHeads = f.subTable.headers
+                  .map((h: string) => `<th>${escapeHtml(h)}</th>`)
+                  .join('');
+                const subRows = f.subTable.rows
+                  .map((r: any) => {
+                    const cells = r.cells
+                      .map((cell: string, idx: number) => {
+                        const isLast = idx === r.cells.length - 1;
+                        if (isLast && typeof r.pricePercent === 'number' && basePrice !== undefined) {
+                          const calc = formatCredits((basePrice * r.pricePercent) / 100);
+                          return `<td class="sub-calc">${calc} <span class="sub-pct">(${r.pricePercent}%)</span></td>`;
+                        }
+                        return `<td>${escapeHtml(cell)}</td>`;
+                      })
+                      .join('');
+                    return `<tr>${cells}</tr>`;
+                  })
+                  .join('');
+
+                subTableHtml = `
+                  <div class="comp-subtable-wrap">
+                    <table class="comp-subtable">
+                      <thead><tr>${subHeads}</tr></thead>
+                      <tbody>${subRows}</tbody>
+                    </table>
+                  </div>
+                `;
+              }
+
+              detailsHtml = `
+                <tr class="comp-detail-row">
+                  <td colspan="3">
+                    <div class="comp-detail-body">
+                      ${paragraphs}
+                      ${subTableHtml}
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }
+
+            return `
+              <tr class="comp-feature-row ${isOpen ? 'is-open' : ''}" data-id="${escapeHtml(f.id)}">
+                <td class="col-name">
+                  <span class="comp-chevron">${isOpen ? '▾' : '▸'}</span>
+                  <span class="comp-feature-name">${escapeHtml(f.name)}</span>
+                </td>
+                <td class="col-price ${isCalculated ? 'is-calculated' : ''}">${escapeHtml(priceDisplay)}</td>
+                <td class="col-short">${formatRichText(f.shortDesc)}</td>
+              </tr>
+              ${detailsHtml}
+            `;
+          })
+          .join('');
+
+        html += `
+          <div class="comp-group">
+            <div class="comp-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="comp-table-card">
+              <div class="comp-table-scroll">
+                <table class="comp-table">
+                  <thead>
+                    <tr>
+                      <th>Компонент</th>
+                      <th class="th-center">Цена</th>
+                      <th>Краткое описание</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    // Клик по строке Тира в верхней таблице — выбирает/снимает Тир для расчёта цен
+    tiersTable.addEventListener('click', (event) => {
+      const row = (event.target as HTMLElement).closest('tr.tier-row') as HTMLElement | null;
+      if (!row?.dataset.tier) return;
+      tierSelect.value = tierSelect.value === row.dataset.tier ? '' : row.dataset.tier;
+      render();
+    });
+
+    // Клик по строке компонента — раскрывает/сворачивает описание
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.comp-feature-row') as HTMLElement | null;
+      if (!row?.dataset.id) return;
+
+      const id = row.dataset.id;
+      if (expandedIds.has(id)) {
+        expandedIds.delete(id);
+      } else {
+        expandedIds.add(id);
+      }
+      render();
+    });
+
+    toggleAllBtn.addEventListener('click', () => {
+      const visibleRows = [...container.querySelectorAll('tr.comp-feature-row')] as HTMLElement[];
+      const allOpen = visibleRows.length > 0 && visibleRows.every((r) => expandedIds.has(r.dataset.id!));
+      for (const r of visibleRows) {
+        if (allOpen) {
+          expandedIds.delete(r.dataset.id!);
+        } else {
+          expandedIds.add(r.dataset.id!);
+        }
+      }
+      render();
+    });
+
+    searchInput.addEventListener('input', render);
+    groupFilter.addEventListener('change', render);
+    tierSelect.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      groupFilter.value = '';
+      tierSelect.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .comp-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* === СПОЙЛЕР С ПРАВИЛАМИ === */
+  .comp-rules-card {
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    margin-bottom: 1.25rem;
+    overflow: hidden;
+  }
+
+  .comp-rules-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    transition: background-color 0.12s;
+  }
+
+  .comp-rules-summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .comp-rules-summary:hover {
+    background: var(--bg-card-hover);
+  }
+
+  .comp-rules-chevron {
+    font-size: 0.8rem;
+    color: var(--accent);
+    transition: transform 0.15s ease;
+    display: inline-block;
+  }
+
+  .comp-rules-card[open] .comp-rules-chevron {
+    transform: rotate(90deg);
+  }
+
+  .comp-rules-title {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--text-main);
+  }
+
+  .comp-rules-hint {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+  }
+
+  .comp-rules-body {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border-subtle);
+    background: var(--bg-card);
+  }
+
+  .comp-rules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px 18px;
+  }
+
+  .comp-rule-item h3 {
+    margin: 0 0 4px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .comp-rule-item p {
+    margin: 0 0 6px;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .comp-rule-item p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* === СЕКЦИИ И РАЗДЕЛИТЕЛИ === */
+  .comp-section {
+    margin-bottom: 1.4rem;
+  }
+  .comp-section:last-child {
+    margin-bottom: 0;
+  }
+
+  .comp-group {
+    margin-bottom: 1.25rem;
+  }
+  .comp-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .comp-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .comp-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .comp-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .comp-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .comp-divider .divider-hint {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* === ПАНЕЛЬ ФИЛЬТРОВ === */
+  .comp-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .comp-input,
+  .comp-select,
+  .comp-action-btn,
+  .comp-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .comp-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .comp-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .comp-select {
+    flex: 1;
+    min-width: 145px;
+    cursor: pointer;
+  }
+
+  .comp-action-btn {
+    cursor: pointer;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .comp-input:hover,
+  .comp-select:hover,
+  .comp-action-btn:hover {
+    border-color: var(--border-strong);
+    color: var(--text-main);
+  }
+
+  .comp-input:focus,
+  .comp-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .comp-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .comp-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .comp-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .comp-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .comp-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* === ТАБЛИЦЫ === */
+  .comp-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .comp-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .comp-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .comp-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .comp-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .comp-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .comp-table th.th-center {
+    text-align: center;
+  }
+
+  .comp-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .comp-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  /* Строки тиров */
+  .tier-row {
+    cursor: pointer;
+  }
+
+  .tier-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .tier-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .tier-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .tier-row.is-selected td {
+    background: var(--accent-bg);
+  }
+
+  .tier-row.is-selected td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-tier {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+    color: var(--text-main);
+  }
+
+  .tier-row.is-selected .col-tier {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  /* Строки модулей/улучшений/контрмер */
+  .comp-feature-row {
+    cursor: pointer;
+  }
+
+  .comp-feature-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .comp-feature-row:hover td,
+  .comp-feature-row.is-open td {
+    background: var(--bg-card-hover);
+  }
+
+  .comp-feature-row:hover td:first-child,
+  .comp-feature-row.is-open td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 200px;
+    white-space: nowrap;
+  }
+
+  .comp-chevron {
+    display: inline-block;
+    width: 14px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .comp-feature-row.is-open .comp-chevron,
+  .comp-feature-row:hover .comp-chevron {
+    color: var(--accent);
+  }
+
+  .comp-feature-name {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-main);
+  }
+
+  .comp-feature-row:hover .comp-feature-name,
+  .comp-feature-row.is-open .comp-feature-name {
+    color: var(--accent);
+  }
+
+  .col-price {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-price.is-calculated {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .col-short {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  /* Раскрытое описание под строкой */
+  .comp-detail-row td {
+    padding: 0;
+    background: var(--bg-main);
+    border-left: 3px solid var(--accent);
+  }
+
+  .comp-detail-body {
+    padding: 10px 16px 12px 26px;
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--text-secondary);
+  }
+
+  .comp-detail-body p {
+    margin: 0 0 8px;
+  }
+
+  .comp-detail-body p:last-child {
+    margin-bottom: 0;
+  }
+
+  .comp-detail-body a,
+  .col-short a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .comp-detail-body a:hover,
+  .col-short a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+
+  /* Вложенные подтаблицы (Защита I–IV, Электросеть 1–5 и др.) */
+  .comp-subtable-wrap {
+    margin-top: 8px;
+    max-width: 640px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    overflow-x: auto;
+  }
+
+  .comp-subtable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .comp-subtable th {
+    background: var(--bg-sidebar);
+    padding: 5px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border-color);
+    text-align: left;
+  }
+
+  .comp-subtable td {
+    padding: 5px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    color: var(--text-main);
+  }
+
+  .comp-subtable tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .sub-calc {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--accent) !important;
+  }
+
+  .sub-pct {
+    font-weight: 400;
+    color: var(--text-muted);
+    font-size: 0.72rem;
+  }
+
+  /* === ОВЕРРАЙДЫ SF1e === */
+  html[data-system="sf1e"] .comp-table-card,
+  html[data-system="sf1e"] .comp-rules-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .comp-table th,
+  html[data-system="sf1e"] .comp-divider .divider-count,
+  html[data-system="sf1e"] .comp-subtable th {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .comp-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

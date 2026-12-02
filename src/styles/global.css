@@ -1,0 +1,1247 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=PT+Sans:ital,wght@0,400;0,700;1,400&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap');
+
+/* ВАЖНО: @import всегда должен идти самой первой строкой в CSS */
+
+@font-face {
+  font-family: 'Mookmania';
+  src: url('/fonts/Mookmania.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'AutopromPro';
+  src: url('/fonts/AutopromPro.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* === БАЗОВАЯ ТЕМА: PATHFINDER 1e (ПЕРГАМЕНТ) === */
+:root {
+  --font-sans: 'PT Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'PT Serif', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  --font-display: 'Mookmania', var(--font-serif);
+
+  /* Состаренный пергамент книги правил PF1e */
+  --bg-main: #e4dac4;
+  --bg-sidebar: #d8ccb1;
+  --bg-card: #f3ecdc;
+  --bg-card-hover: #eae0ca;
+  --bg-elevated: #f8f3e6;
+
+  /* Виньетка и тени корешка */
+  --vignette-glow: rgba(255, 250, 236, 0.45);
+  --vignette-edge: rgba(115, 84, 42, 0.24);
+  --spine-shadow: rgba(58, 39, 18, 0.22);
+
+  --border-subtle: rgba(65, 45, 25, 0.11);
+  --border-color: rgba(65, 45, 25, 0.24);
+  --border-strong: rgba(65, 45, 25, 0.45);
+
+  --text-main: #231b14;
+  --text-secondary: #4a3c2e;
+  --text-muted: #756553;
+
+  /* Классический бордовый Pathfinder */
+  --accent: #7d1e1e;
+  --accent-hover: #5e1414;
+  --accent-bg: rgba(125, 30, 30, 0.09);
+  --accent-border: rgba(125, 30, 30, 0.36);
+
+  --link-cond: #1e4d7b;
+  --link-cond-hover: #133454;
+
+  --save-fort: #256333;
+  --save-fort-bg: rgba(37, 99, 51, 0.12);
+  --save-ref: #8a5a0b;
+  --save-ref-bg: rgba(138, 90, 11, 0.13);
+  --save-will: #5e2c7d;
+  --save-will-bg: rgba(94, 44, 125, 0.12);
+  --flag-sr: #185c75;
+  --flag-sr-bg: rgba(24, 92, 117, 0.12);
+
+  --shadow-sm: 0 1px 4px rgba(45, 30, 15, 0.14), inset 0 0 26px rgba(135, 102, 54, 0.14);
+  --shadow-md: 0 6px 18px rgba(45, 30, 15, 0.24);
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --sidebar-width: 196px;
+  --topbar-height: 44px;
+  --layout-max-width: 1500px;
+}
+
+/* === ТЕМА: STARFINDER 1e (СВЕТЛЫЙ ДАТАПАД / КНИГА ПРАВИЛ) === */
+html[data-system="sf1e"] {
+  /* IBM Plex Sans уже подключён — используем его как основной шрифт SF1e */
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'AutopromPro', var(--font-sans);
+  --font-display: 'AutopromPro', var(--font-sans);
+
+  /* Три чётких слоя: холодная сталь -> панель -> белый лист */
+  --bg-main: #d8e1ec;
+  --bg-sidebar: #edf2f8;
+  --bg-card: #ffffff;
+  --bg-card-hover: #dfe8f3;
+  --bg-elevated: #ffffff;
+  --bg-inset: #f4f7fb;
+
+  /* Тёмная «космическая» сталь для шапки сайта и акцентов */
+  --sf-navy: #132238;
+  --sf-navy-light: #1c3252;
+  --sf-cyan: #4db2ff;
+
+  --spine-shadow: rgba(19, 34, 56, 0.16);
+
+  --border-subtle: rgba(19, 34, 56, 0.12);
+  --border-color: #b8c6d9;
+  --border-strong: #8fa5c2;
+
+  --text-main: #132238;
+  --text-secondary: #3b4f6b;
+  --text-muted: #667b96;
+
+  /* Более плотный и серьёзный технический синий вместо пастельного голубого */
+  --accent: #1462b3;
+  --accent-hover: #0d4785;
+  --accent-bg: rgba(20, 98, 179, 0.11);
+  --accent-border: rgba(20, 98, 179, 0.34);
+
+  --link-cond: #0e6b8a;
+  --link-cond-hover: #094c63;
+
+  --save-fort: #237a54;
+  --save-fort-bg: rgba(35, 122, 84, 0.11);
+  --save-ref: #a86b13;
+  --save-ref-bg: rgba(168, 107, 19, 0.12);
+  --save-will: #6c43a3;
+  --save-will-bg: rgba(108, 67, 163, 0.11);
+  --flag-sr: #1d6f94;
+  --flag-sr-bg: rgba(29, 111, 148, 0.11);
+
+  --shadow-sm: 0 2px 8px rgba(19, 34, 56, 0.08);
+  --shadow-md: 0 10px 24px rgba(19, 34, 56, 0.16);
+
+  /* Строгая техническая геометрия вместо "плюшевых" 14px */
+  --radius-sm: 3px;
+  --radius-md: 5px;
+}
+
+/* === БАЗОВЫЙ СБРОС, ПЛАВНЫЙ СКРОЛЛ, ЗЕРНО И ВИНЬЕТКА === */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 106.25%; /* 17px вместо 16px — мягко масштабирует все rem на +6.25% */
+  scroll-behavior: smooth;
+}
+
+::selection {
+  background-color: var(--accent);
+  color: #f8f3e6;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 0.95rem; /* ~16.15px вместо 14.5px — подтянет инпуты и наследуемый текст */
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  line-height: 1.5;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  background-image:
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.048'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 55% 25%, var(--vignette-glow) 0%, transparent 58%, var(--vignette-edge) 100%);
+  background-repeat: repeat, no-repeat;
+  background-size: 200px 200px, 100% 100%;
+  background-attachment: scroll, fixed;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-serif);
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Базовый цвет всех ссылок в тон темы (с нулевой специфичностью) */
+:where(a, a:visited) {
+  color: var(--accent);
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+
+:where(a:hover) {
+  color: var(--accent-hover);
+}
+
+/* Вдавленный эффект для полей поиска и селектов */
+input[type="text"],
+input[type="search"],
+select {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* === ВЕРХНЯЯ ШАПКА НАВИГАЦИИ === */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 200;
+  height: var(--topbar-height);
+  background-color: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 2px 10px var(--spine-shadow);
+}
+
+.topbar-inner {
+  max-width: var(--layout-max-width);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.topbar-logo {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.12rem;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.topbar-logo:hover {
+  color: var(--accent-hover);
+}
+
+.topbar-sep {
+  color: var(--border-strong);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.topbar-location {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.topbar-title {
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-dash {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.topbar-section {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+a.topbar-section:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.topbar-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-weight: 700;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.topbar-back:hover {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* === КАРКАС И БОКОВАЯ ПАНЕЛЬ === */
+.app-layout {
+  display: flex;
+  align-items: flex-start; /* КРИТИЧНО: без этого position: sticky на сайдбаре не сработает */
+  gap: 1.25rem;
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 1rem 1rem 2rem;
+  min-height: calc(100vh - var(--topbar-height));
+}
+
+.sidebar {
+  position: sticky;
+  top: calc(var(--topbar-height) + 1rem);
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  max-height: calc(100vh - var(--topbar-height) - 2rem);
+  overflow-y: auto;
+
+  background-color: var(--bg-sidebar);
+  background-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.06) 0%,
+    transparent 14%,
+    transparent 90%,
+    rgba(0, 0, 0, 0.07) 100%
+  );
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 0.55rem 0;
+  z-index: 50;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0.45rem;
+}
+
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0.42rem 0.65rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.nav-item:hover:not(.disabled) {
+  background-color: var(--bg-card-hover);
+  color: var(--text-main);
+}
+
+.nav-item.active {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 3px;
+  background-color: var(--accent);
+}
+
+.nav-item.disabled {
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.content-container {
+  flex: 1;
+  min-width: 0; /* Не даёт широким таблицам распирать flex-блок за границы экрана */
+}
+
+@media (max-width: 768px) {
+  html {
+    font-size: 100%; /* Возвращаем 16px на телефонах, чтобы таблицы и сайдбар не раздувались */
+  }
+
+  .app-layout {
+    flex-direction: column;
+    align-items: stretch; /* Возвращаем растягивание по ширине экрана */
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .content-container {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    max-height: none;
+    padding: 0.45rem 0;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 0 0.45rem;
+  }
+
+  .nav-item.active::before {
+    display: none;
+  }
+}
+
+/* === ОБЩИЕ ЭЛЕМЕНТЫ ДЕТАЛЬНЫХ СТРАНИЦ === */
+.detail-page {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+}
+
+.breadcrumb {
+  margin-bottom: 0.5rem;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-decoration: none;
+  padding: 2px 6px 2px 0;
+  transition: color 0.12s ease;
+}
+.back-link:hover {
+  color: var(--accent);
+}
+
+.detail-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 1.3rem 1.6rem;
+}
+
+.detail-card,
+.spell-card {
+  outline: 1px solid var(--border-subtle);
+  outline-offset: -5px;
+}
+
+.race-detail-avatar,
+.class-detail-avatar,
+.monster-detail-avatar {
+  padding: 3px !important;
+  background: var(--bg-sidebar) !important;
+  border: 1px solid var(--border-strong) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  filter: sepia(0.12) contrast(1.03);
+  transition: filter 0.2s ease;
+}
+.race-detail-avatar:hover,
+.class-detail-avatar:hover,
+.monster-detail-avatar:hover {
+  filter: none;
+}
+
+.detail-footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 1.25rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-color);
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.empty-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: var(--text-muted);
+  padding: 2rem 1rem;
+  font-size: 0.9rem;
+}
+
+/* === ОБЩИЕ БЕЙДЖИ ЧЕРТ === */
+.feat-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+}
+
+.feat-badge {
+  font-family: var(--font-mono);
+  font-size: 0.72rem; /* ~12.2px вместо 10.9px — капс перестанет замыливаться */
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.badge-combat {
+  background: rgba(168, 45, 45, 0.16);
+  color: #b83b3b;
+  border: 1px solid rgba(168, 45, 45, 0.35);
+}
+.badge-general {
+  background: var(--flag-sr-bg);
+  color: var(--flag-sr);
+  border: 1px solid rgba(101, 174, 199, 0.35);
+}
+
+/* === ТИПОГРАФИКА ОПИСАНИЙ === */
+.description {
+  font-size: 0.98rem; /* ~16.65px вместо 15.04px (+1.6px к читаемости) */
+  line-height: 1.62;
+  color: var(--text-main);
+}
+.description p {
+  margin: 0 0 0.75rem 0;
+}
+.description p:last-child {
+  margin-bottom: 0;
+}
+.description h2,
+.description h3,
+.description h4,
+.description [id] {
+  scroll-margin-top: calc(var(--topbar-height) + 1.25rem);
+}
+
+.description h2,
+.description h3 {
+  margin: 1.25rem 0 0.5rem 0;
+  color: var(--accent);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.description h2 {
+  position: relative;
+  font-size: 1.2rem; /* ~20.4px — сохраняем явный контраст с обычным текстом */
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-bottom: 0.3rem;
+}
+.description h2::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) 0%,
+    var(--border-strong) 45%,
+    transparent 100%
+  );
+}
+
+.description h3 {
+  font-size: 1.08rem; /* ~18.35px — чтобы h3 не сливался с абзацем */
+}
+.description ul,
+.description ol {
+  margin: 0.35rem 0 0.75rem 0;
+  padding-left: 1.3rem;
+  color: var(--text-secondary);
+}
+.description li {
+  margin-bottom: 0.25rem;
+}
+
+/* Обычные ссылки внутри текста статей (не трогаем тултипы: состояния, бонусы, способности) */
+.description a:not([href^="/conditions/"]):not([href^="/bonuses/"]):not([href^="/abilities/"]):not([href^="/weapon-properties/"]),
+.description a:not([href^="/conditions/"]):not([href^="/bonuses/"]):not([href^="/abilities/"]):not([href^="/weapon-properties/"]):visited {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-border);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: color 0.12s ease, text-decoration-color 0.12s ease;
+}
+
+.description a:not([href^="/conditions/"]):not([href^="/bonuses/"]):not([href^="/abilities/"]):not([href^="/weapon-properties/"]):hover {
+  color: var(--accent-hover);
+  text-decoration-color: var(--accent-hover);
+}
+
+/* === ДАЙС-РОЛЛЕР В ТЕКСТЕ === */
+.dice-btn {
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+
+  transition: color 0.12s ease, text-decoration-color 0.12s ease, opacity 0.12s ease;
+}
+
+.dice-btn:hover {
+  color: var(--accent-hover);
+  text-decoration-color: var(--accent-hover);
+  text-decoration-style: solid;
+}
+
+.dice-result {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  font-weight: 700;
+  margin-left: 3px;
+}
+.dice-result.crit-success {
+  color: #00a824;
+  text-shadow: 0 0 2px #00a824;
+}
+.dice-result.crit-fail {
+  color: #da0012;
+  text-shadow: 0 0 2px #770000;
+}
+
+/* === ССЫЛКИ НА СОСТОЯНИЯ, БОНУСЫ, СПОСОБНОСТИ И ТУЛТИП === */
+a[href^="/conditions/"],
+a[href^="/bonuses/"],
+a[href^="/abilities/"],
+a[href^="/weapon-properties/"] {
+  color: var(--link-cond);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--link-cond);
+  cursor: pointer;
+}
+a[href^="/conditions/"]:hover,
+a[href^="/bonuses/"]:hover,
+a[href^="/abilities/"]:hover,
+a[href^="/weapon-properties/"]:hover {
+  color: var(--link-cond-hover);
+  border-bottom-style: solid;
+}
+
+.condition-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2000;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 20px));
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-top: 2px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 8px 12px;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s ease, visibility 0.12s ease;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--text-main);
+}
+
+.condition-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* === ТАБЛИЦЫ В ОПИСАНИЯХ (PF1e база) === */
+.description table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
+}
+
+.description th,
+.description td {
+  padding: 6px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.description th {
+  font-family: var(--font-serif);
+  background-color: var(--bg-sidebar);
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.description tbody tr:nth-child(even) {
+  background-color: rgba(125, 95, 55, 0.07);
+}
+.description tbody tr:hover {
+  background-color: var(--accent-bg);
+}
+.description tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* === ТАБЛИЦЫ КЛАССОВ (по образцу DnD.su) === */
+
+/* Обёртка на случай узкого экрана */
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 1rem 0;
+}
+
+.description table.class-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 1.5rem;
+}
+
+.description table.class-table th,
+.description table.class-table td {
+  text-align: center;
+  vertical-align: middle;
+  padding: 6px 8px;
+}
+
+/* Колонка «Классовые особенности» — единственная, прижатая влево */
+.description table.class-table th.col-features,
+.description table.class-table td.col-features {
+  text-align: left;
+}
+
+/* Скрываем сокращённые заголовки на десктопе */
+.description table.class-table .th-short {
+  display: none;
+}
+
+/* --- Адаптив для мобильных --- */
+@media (max-width: 768px) {
+  .description table.class-table {
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .description table.class-table th,
+  .description table.class-table td {
+    padding: 4px 3px;
+  }
+
+  .description table.class-table .th-full {
+    display: none;
+  }
+
+  .description table.class-table .th-short {
+    display: inline;
+    text-transform: lowercase;
+  }
+}
+
+/* === СПОЙЛЕРЫ И ВРЕЗКИ === */
+details.spoiler,
+details.callout {
+  margin: 0.75rem 0;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-sidebar);
+  overflow: hidden;
+}
+
+details.spoiler summary,
+details.callout summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 8px 12px;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--text-main);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+details.spoiler summary::-webkit-details-marker,
+details.callout summary::-webkit-details-marker {
+  display: none;
+}
+details.spoiler summary:hover,
+details.callout summary:hover {
+  background-color: var(--bg-card-hover);
+}
+details.spoiler summary::after,
+details.callout summary::after {
+  content: 'развернуть';
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+details.spoiler[open] summary::after,
+details.callout[open] summary::after {
+  content: 'свернуть';
+}
+details.spoiler[open] summary,
+details.callout[open] summary {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.spoiler-body {
+  padding: 10px 12px;
+  background-color: var(--bg-card);
+  color: var(--text-secondary);
+}
+.spoiler-body > :first-child { margin-top: 0; }
+.spoiler-body > :last-child { margin-bottom: 0; }
+
+details.callout {
+  background-color: var(--accent-bg);
+  border-color: var(--accent-border);
+  border-left-color: var(--accent);
+}
+details.callout summary {
+  color: var(--accent);
+}
+
+/* === ЦИТАТЫ === */
+.description blockquote {
+  position: relative;
+  margin: 0.9rem 0;
+  padding: 0.7rem 1.1rem;
+  border-left: 3px solid var(--accent);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-sidebar);
+  font-family: var(--font-serif);
+  font-style: italic;
+  color: var(--text-secondary);
+}
+.description blockquote p {
+  margin: 0;
+}
+
+/* === ЦВЕТА И ИКОНКИ ШКОЛ МАГИИ === */
+[data-school="evocation"]     { --school-color: #b82b00; }
+[data-school="illusion"]      { --school-color: #8200be; }
+[data-school="necromancy"]    { --school-color: #008665; }
+[data-school="conjuration"]   { --school-color: #a1a31a; }
+[data-school="abjuration"]    { --school-color: #71c3db; }
+[data-school="enchantment"]   { --school-color: #ff4cd8; }
+[data-school="divination"]    { --school-color: #1003c5; }
+[data-school="transmutation"] { --school-color: #199400; }
+[data-school="universal"]     { --school-color: #8a91a6; }
+
+/* Пути к иконкам: PF1e */
+[data-school="abjuration"]    { --school-icon: url('/icons/schools/pf1e/abjuration.svg'); }
+[data-school="conjuration"]   { --school-icon: url('/icons/schools/pf1e/conjuration.svg'); }
+[data-school="divination"]    { --school-icon: url('/icons/schools/pf1e/divination.svg'); }
+[data-school="enchantment"]   { --school-icon: url('/icons/schools/pf1e/enchantment.svg'); }
+[data-school="evocation"]     { --school-icon: url('/icons/schools/pf1e/evocation.svg'); }
+[data-school="illusion"]      { --school-icon: url('/icons/schools/pf1e/illusion.svg'); }
+[data-school="necromancy"]    { --school-icon: url('/icons/schools/pf1e/necromancy.svg'); }
+[data-school="transmutation"] { --school-icon: url('/icons/schools/pf1e/transmutation.svg'); }
+[data-school="universal"]     { --school-icon: url('/icons/schools/pf1e/universal.svg'); }
+
+/* Пути к иконкам: SF1e */
+html[data-system="sf1e"] [data-school="abjuration"]    { --school-icon: url('/icons/schools/sf1e/abjuration.png'); }
+html[data-system="sf1e"] [data-school="conjuration"]   { --school-icon: url('/icons/schools/sf1e/conjuration.png'); }
+html[data-system="sf1e"] [data-school="divination"]    { --school-icon: url('/icons/schools/sf1e/divination.png'); }
+html[data-system="sf1e"] [data-school="enchantment"]   { --school-icon: url('/icons/schools/sf1e/enchantment.png'); }
+html[data-system="sf1e"] [data-school="evocation"]     { --school-icon: url('/icons/schools/sf1e/evocation.png'); }
+html[data-system="sf1e"] [data-school="illusion"]      { --school-icon: url('/icons/schools/sf1e/illusion.png'); }
+html[data-system="sf1e"] [data-school="necromancy"]    { --school-icon: url('/icons/schools/sf1e/necromancy.png'); }
+html[data-system="sf1e"] [data-school="transmutation"] { --school-icon: url('/icons/schools/sf1e/transmutation.png'); }
+html[data-system="sf1e"] [data-school="universal"]     { --school-icon: url('/icons/schools/sf1e/universal.png'); }
+
+.school-icon {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  background-color: var(--school-color);
+  -webkit-mask-image: var(--school-icon);
+  mask-image: var(--school-icon);
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  mask-mode: alpha;
+}
+
+/* === ПЕРЕОПРЕДЕЛЕНИЯ ДЛЯ STARFINDER 1e (ПОВЕРХ БАЗОВЫХ СТИЛЕЙ) === */
+
+/* Двойная инженерная сетка (мелкая 24px + крупная 120px) + холодный градиент */
+html[data-system="sf1e"] body {
+  background-color: #dbe4ef;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(255, 255, 255, 0.55) 0%, transparent 70%),
+    radial-gradient(rgba(19, 34, 56, 0.14) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+  background-attachment: fixed, fixed;
+}
+
+html[data-system="sf1e"] ::selection {
+  background-color: var(--accent);
+  color: #ffffff;
+}
+
+/* Тёмно-стальная верхняя шапка — главный «якорь», убирающий больничный вид */
+html[data-system="sf1e"] .topbar {
+  background: linear-gradient(180deg, var(--sf-navy-light) 0%, var(--sf-navy) 100%);
+  border-bottom: 2px solid #2b8be6;
+  box-shadow: 0 3px 14px rgba(19, 34, 56, 0.25);
+}
+
+html[data-system="sf1e"] .topbar-logo {
+  color: var(--sf-cyan);
+}
+html[data-system="sf1e"] .topbar-logo:hover {
+  color: #82cbff;
+}
+
+html[data-system="sf1e"] .topbar-sep {
+  color: rgba(148, 163, 184, 0.35);
+}
+
+html[data-system="sf1e"] .topbar-title {
+  color: #f1f5f9;
+}
+
+html[data-system="sf1e"] .topbar-dash,
+html[data-system="sf1e"] .topbar-section,
+html[data-system="sf1e"] .topbar-back {
+  color: #9bb1cc;
+}
+
+html[data-system="sf1e"] a.topbar-section:hover,
+html[data-system="sf1e"] .topbar-back:hover {
+  color: #ffffff;
+  background-color: rgba(77, 178, 255, 0.16);
+}
+
+/* Сайдбар с тёмной верхней полосой — визуально рифмуется с карточками контента */
+html[data-system="sf1e"] .sidebar {
+  background-image: none;
+  background-color: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--sf-navy);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-system="sf1e"] .nav-item.active::before {
+  border-radius: 0 2px 2px 0;
+}
+
+html[data-system="sf1e"] .detail-card,
+html[data-system="sf1e"] .spell-card {
+  outline: none;
+  border: 1px solid var(--border-color);
+  border-top: 3px solid var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-system="sf1e"] .race-detail-avatar,
+html[data-system="sf1e"] .class-detail-avatar,
+html[data-system="sf1e"] .monster-detail-avatar {
+  padding: 0 !important;
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  filter: none;
+}
+
+html[data-system="sf1e"] .description h2 {
+  color: var(--sf-navy);
+}
+
+html[data-system="sf1e"] .description h2::after {
+  background: linear-gradient(90deg, var(--accent) 0%, var(--border-strong) 40%, transparent 100%);
+  height: 2px;
+}
+
+html[data-system="sf1e"] input[type="text"],
+html[data-system="sf1e"] input[type="search"],
+html[data-system="sf1e"] select {
+  box-shadow: inset 0 1px 2px rgba(19, 34, 56, 0.08);
+  border-radius: var(--radius-sm);
+}
+
+/* === ТАБЛИЦЫ STARFINDER 1e (единый стиль с таблицей черт) === */
+
+/* Обёртка для обычных таблиц: компактная, по ширине контента */
+.table-wrap {
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0.85rem 0;
+}
+
+/* Обёртка для классовых таблиц: на всю ширину карточки */
+.table-wrap:has(> table.class-table) {
+  width: 100%;
+}
+
+html[data-system="sf1e"] .table-wrap {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  overflow: hidden;
+  overflow-x: auto;
+}
+
+/* Базовая таблица SF1e */
+html[data-system="sf1e"] .description table,
+html[data-system="sf1e"] .description table.class-table {
+  display: table;
+  width: 100%;
+  max-width: none;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.38;
+  color: var(--text-main);
+  background: var(--bg-card);
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* Подстраховка, если таблица в статье лежит без обёртки .table-wrap */
+html[data-system="sf1e"] .description > table {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: none;
+  margin: 0.85rem 0;
+  overflow: hidden;
+}
+
+/* Шапка таблиц: фон --bg-sidebar + моноширинный капс, 1 в 1 с .feat-table-head */
+html[data-system="sf1e"] .description th {
+  padding: 7px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background-color: var(--bg-sidebar);
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-color);
+  border-right: none;
+  white-space: nowrap;
+}
+
+/* Компенсация 3px левой полоски у строк, как в .feat-table-head */
+html[data-system="sf1e"] .description th:first-child {
+  padding-left: 15px;
+}
+
+/* Ячейки тела: без вертикальных границ, только тонкие горизонтальные разделители */
+html[data-system="sf1e"] .description td {
+  padding: 7px 12px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: none;
+  transition: background-color 0.1s ease, border-left-color 0.1s ease;
+}
+
+/* Фирменная левая полоска 3px на строках, подсвечивается при ховере */
+html[data-system="sf1e"] .description tbody td:first-child {
+  border-left: 3px solid transparent;
+}
+
+/* Чистый белый фон строк без «зебры», мягкий ховер в тон каталогу черт */
+html[data-system="sf1e"] .description tbody tr:nth-child(even) {
+  background-color: transparent;
+}
+
+html[data-system="sf1e"] .description tbody tr:hover {
+  background-color: transparent;
+}
+
+html[data-system="sf1e"] .description tbody tr:hover td {
+  background-color: var(--bg-card-hover);
+}
+
+html[data-system="sf1e"] .description tbody tr:hover td:first-child {
+  border-left-color: var(--accent);
+}
+
+html[data-system="sf1e"] .description tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* === КЛАССОВЫЕ ТАБЛИЦЫ SF1e === */
+
+/* Все числовые колонки: по центру, моноширинные цифры и БЕЗ переносов */
+html[data-system="sf1e"] .description table.class-table th {
+  text-align: center;
+  padding: 7px 8px;
+}
+
+html[data-system="sf1e"] .description table.class-table th:first-child {
+  padding-left: 11px;
+}
+
+html[data-system="sf1e"] .description table.class-table td {
+  text-align: center;
+  padding: 6px 8px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* Колонка «Классовые / Особые способности»: обычный шрифт, влево и с переносом текста */
+html[data-system="sf1e"] .description table.class-table th.col-features {
+  text-align: left;
+  padding: 7px 12px;
+}
+
+html[data-system="sf1e"] .description table.class-table td.col-features {
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  color: var(--text-main);
+  text-align: left;
+  white-space: normal;
+  padding: 6px 12px;
+}
+
+html[data-system="sf1e"] .description table.class-table td:first-child {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+html[data-system="sf1e"] details.spoiler,
+html[data-system="sf1e"] details.callout {
+  background-color: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--sf-navy);
+}
+
+html[data-system="sf1e"] details.callout {
+  background-color: var(--accent-bg);
+  border-color: var(--accent-border);
+  border-left-color: var(--accent);
+}
+
+html[data-system="sf1e"] .description blockquote {
+  background-color: #eaf3fc;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md); /* 5px, в тон остальным элементам SF1e */
+  padding: 0.75rem 1.1rem;
+  font-family: var(--font-sans);
+  font-style: normal;
+  color: var(--text-main);
+}
+
+html[data-system="sf1e"] .description blockquote p + p {
+  margin-top: 0.45rem;
+}
+
+/* Чтобы жирный заголовок внутри врезки выделялся синим */
+html[data-system="sf1e"] .description blockquote strong {
+  color: var(--accent);
+}
+
+html[data-system="sf1e"] .school-icon {
+  -webkit-mask-image: none;
+  mask-image: none;
+  background-color: transparent;
+  background-image: var(--school-icon);
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+@media (max-width: 640px) {
+  .detail-card {
+    padding: 1rem;
+    outline-offset: -3px;
+  }
+
+  /* Мобильная подстраховка для широких таблиц SF1e без JS */
+  html[data-system="sf1e"] .description table {
+    font-size: 0.76rem;
+  }
+
+  html[data-system="sf1e"] .description th,
+  html[data-system="sf1e"] .description td,
+  html[data-system="sf1e"] .description table.class-table th,
+  html[data-system="sf1e"] .description table.class-table td {
+    padding: 5px 6px;
+  }
+}

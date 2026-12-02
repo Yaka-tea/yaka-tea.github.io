@@ -1,0 +1,86 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const feats = await getCollection('feats');
+  return feats.map((feat) => ({
+    params: { id: feat.id },
+    props: { feat },
+  }));
+}
+
+const { feat } = Astro.props;
+const { data } = feat;
+const { Content } = await render(feat);
+---
+
+<BaseLayout title={data.title}>
+  <div class="detail-page">
+    <nav class="breadcrumb">
+      <a href="/pf1e/feats" class="back-link">← К списку черт</a>
+    </nav>
+
+    <article class="detail-card">
+      <header class="detail-header">
+        <div class="title-row">
+          <h1>
+            {data.title} <span class="original-title">({data.originalTitle})</span>
+          </h1>
+          <div class="feat-badges">
+            {data.types.map((t) => (
+              <span class={`feat-badge ${t.toLowerCase() === 'боевая' ? 'badge-combat' : 'badge-general'}`}>
+                {t}
+              </span>
+            ))}
+          </div>
+        </div>
+        {data.prerequisites && (
+          <p class="prereq-line"><strong>Требования:</strong> {data.prerequisites}</p>
+        )}
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+
+      <footer class="detail-footer">
+        <span>Источник: {data.source}</span>
+      </footer>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+  .prereq-line {
+    margin: 0.5rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+  }
+  .prereq-line strong {
+    color: var(--text-main);
+  }
+</style>

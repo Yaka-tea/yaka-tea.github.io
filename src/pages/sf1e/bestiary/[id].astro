@@ -1,0 +1,74 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getMonsterTypeName } from '../../../utils/bestiaryIcons';
+
+export async function getStaticPaths() {
+  const monsters = await getCollection('sfBestiary');
+  return monsters.map((monster) => ({
+    params: { id: monster.id },
+    props: { monster },
+  }));
+}
+
+const { monster } = Astro.props;
+const { data } = monster;
+const { Content } = await render(monster);
+
+const metaLine = [data.alignment, data.size, getMonsterTypeName(data.type)]
+  .filter(Boolean)
+  .join(' • ');
+
+const statBoxes = [
+  { label: 'ПО', val: data.cr },
+  data.hp !== undefined ? { label: 'ПЗ', val: data.hp } : null,
+  data.rp !== undefined ? { label: 'ПР', val: data.rp } : null,
+  data.eac !== undefined ? { label: 'ЭКД', val: data.eac } : null,
+  data.kac !== undefined ? { label: 'ККД', val: data.kac } : null,
+].filter((item): item is { label: string; val: string | number } => item !== null);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+
+    <article class="detail-card">
+      <header class:list={['monster-detail-header', { 'has-avatar': Boolean(data.image) }]}>
+        {data.image && (
+          <img src={data.image} alt={data.title} class="monster-detail-avatar" />
+        )}
+
+        <div class="monster-detail-meta">
+          <div class="title-row">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+          </div>
+
+          {metaLine && <p class="meta-line">{metaLine}</p>}
+        </div>
+
+        {statBoxes.length > 0 && (
+          <div class="abilities-grid">
+            {statBoxes.map((st) => (
+              <div class="ability-box">
+                <span class="ability-label">{st.label}</span>
+                <span class="ability-val">{st.val}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </header>
+
+      <section class="description monster-body">
+        <Content />
+      </section>
+
+      <footer class="detail-footer">
+        <span>Источник: {data.source}</span>
+      </footer>
+    </article>
+  </div>
+</BaseLayout>

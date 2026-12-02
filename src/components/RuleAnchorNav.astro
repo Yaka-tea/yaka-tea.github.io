@@ -1,0 +1,188 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+}
+
+const { headings } = Astro.props;
+
+interface TocGroup {
+  slug: string;
+  text: string;
+  children: { slug: string; text: string }[];
+}
+
+const groups: TocGroup[] = [];
+
+for (const h of headings) {
+  if (h.depth === 2) {
+    groups.push({ slug: h.slug, text: h.text, children: [] });
+  } else if (h.depth === 3 && groups.length > 0) {
+    groups[groups.length - 1].children.push({ slug: h.slug, text: h.text });
+  }
+}
+---
+
+{groups.length > 0 && (
+  <nav class="rule-anchor-nav" aria-label="Навигация по статье">
+    <div class="anchor-row-top">
+      {groups.map((group, idx) =>
+        group.children.length > 0 ? (
+          <button
+            type="button"
+            class="anchor-tab"
+            data-toc-btn={idx}
+            aria-expanded="false"
+          >
+            <span>{group.text}</span>
+            <span class="anchor-chevron" aria-hidden="true">▾</span>
+          </button>
+        ) : (
+          <a href={`#${group.slug}`} class="anchor-tab is-direct">
+            {group.text}
+          </a>
+        )
+      )}
+    </div>
+
+    {groups.map((group, idx) =>
+      group.children.length > 0 && (
+        <div class="anchor-row-sub" data-toc-panel={idx} hidden>
+          {group.children.map((child) => (
+            <a href={`#${child.slug}`} class="anchor-sub-pill">
+              {child.text}
+            </a>
+          ))}
+        </div>
+      )
+    )}
+  </nav>
+)}
+
+<script>
+  document.querySelectorAll('.rule-anchor-nav').forEach((nav) => {
+    const buttons = nav.querySelectorAll<HTMLButtonElement>('[data-toc-btn]');
+    const panels = nav.querySelectorAll<HTMLElement>('[data-toc-panel]');
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = btn.dataset.tocBtn;
+        const isAlreadyOpen = btn.classList.contains('is-open');
+
+        buttons.forEach((b) => {
+          b.classList.remove('is-open');
+          b.setAttribute('aria-expanded', 'false');
+        });
+        panels.forEach((p) => {
+          p.hidden = true;
+        });
+
+        if (!isAlreadyOpen) {
+          const targetPanel = nav.querySelector<HTMLElement>(`[data-toc-panel="${idx}"]`);
+          if (targetPanel) {
+            btn.classList.add('is-open');
+            btn.setAttribute('aria-expanded', 'true');
+            targetPanel.hidden = false;
+          }
+        }
+      });
+    });
+  });
+</script>
+
+<style>
+  .rule-anchor-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 1.2rem 0;
+    padding: 6px;
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+  }
+
+  .anchor-row-top,
+  .anchor-row-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .anchor-row-sub[hidden] {
+    display: none;
+  }
+
+  .anchor-tab {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text-main);
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+  }
+
+  .anchor-tab:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    color: var(--accent);
+  }
+
+  .anchor-tab.is-open {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .anchor-chevron {
+    font-size: 0.72rem;
+    opacity: 0.75;
+    transition: transform 0.15s ease;
+  }
+
+  .anchor-tab.is-open .anchor-chevron {
+    transform: rotate(180deg);
+    opacity: 1;
+  }
+
+  .anchor-sub-pill {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+    color: var(--link-cond);
+    background: var(--flag-sr-bg);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+  }
+
+  .anchor-sub-pill:hover {
+    background: var(--bg-elevated);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+
+  :global(html[data-system="sf1e"]) .rule-anchor-nav {
+    background: var(--bg-main);
+    padding: 7px;
+  }
+</style>

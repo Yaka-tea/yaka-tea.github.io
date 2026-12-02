@@ -1,0 +1,567 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawUpgrades = await getCollection('sfArmorUpgrades');
+
+const upgradesData = rawUpgrades.flatMap((u) =>
+  u.data.models.map((m) => ({
+    parentId: u.id,
+    parentTitle: u.data.title,
+    originalTitle: u.data.originalTitle || '',
+    source: u.data.source || '',
+    ...m,
+  }))
+);
+
+const allSources = [...new Set(upgradesData.map((u) => u.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Улучшения брони" system="sf1e" section="Снаряжение">
+  <div class="upgrades-wrapper">
+    <div class="upgrade-controls">
+      <input
+        type="text"
+        id="upgrade-search"
+        class="upgrade-input"
+        placeholder="Поиск по названию, типу брони, свойствам..."
+        autocomplete="off"
+      />
+
+      <select id="upgrade-armor-filter" class="upgrade-select" title="Показать улучшения, совместимые с выбранным типом брони">
+        <option value="">Любой тип брони</option>
+        <option value="легкая">Для лёгкой брони</option>
+        <option value="тяжелая">Для тяжёлой брони</option>
+        <option value="силовая">Для силовой брони</option>
+      </select>
+
+      <select id="upgrade-source-filter" class="upgrade-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <div class="upgrade-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="upgrade-level-min"
+          class="upgrade-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="upgrade-level-max"
+          class="upgrade-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="upgrade-reset" class="upgrade-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="upgrade-counter" id="upgrade-counter"></div>
+    <div id="upgrades-container"></div>
+  </div>
+
+  <script type="application/json" id="upgrades-data" set:html={JSON.stringify(upgradesData)} />
+
+  <script>
+    const allUpgrades = JSON.parse(document.getElementById('upgrades-data')?.textContent || '[]');
+
+    const container = document.getElementById('upgrades-container')!;
+    const counter = document.getElementById('upgrade-counter')!;
+    const searchInput = document.getElementById('upgrade-search') as HTMLInputElement;
+    const armorFilter = document.getElementById('upgrade-armor-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('upgrade-source-filter') as HTMLSelectElement;
+    const levelMinInput = document.getElementById('upgrade-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('upgrade-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('upgrade-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    // Учитывает, что «Любая» подходит для всех типов брони
+    function matchesArmorType(armorTypeRaw: unknown, filterVal: string): boolean {
+      if (!filterVal) return true;
+      const val = normalizeText(armorTypeRaw);
+      if (val.includes('любая') || val.includes('any')) return true;
+      return val.includes(filterVal);
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selArmor = armorFilter.value;
+      const selSource = sourceFilter.value;
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      armorFilter.classList.toggle('has-value', Boolean(selArmor));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selArmor || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      const filtered = allUpgrades.filter((u: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(u.name).includes(q) ||
+          normalizeText(u.originalName).includes(q) ||
+          normalizeText(u.parentTitle).includes(q) ||
+          normalizeText(u.originalTitle).includes(q) ||
+          normalizeText(u.armorType).includes(q) ||
+          normalizeText(u.special).includes(q);
+        const matchArmor = matchesArmorType(u.armorType, selArmor);
+        const matchSource = !selSource || u.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = parseNum(u.level);
+          if (itemLvl < 0) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchArmor && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allUpgrades.length
+          ? `Всего: ${allUpgrades.length}`
+          : `Найдено: ${filtered.length} из ${allUpgrades.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="upgrade-table-card"><div class="empty-msg">По заданным фильтрам улучшения брони не найдены</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        const valA = parseNum(a[sortField]);
+        const valB = parseNum(b[sortField]);
+        if (valA !== valB) {
+          return sortDir === 'asc' ? valA - valB : valB - valA;
+        }
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      const rows = filtered
+        .map(
+          (u: any) => `
+            <tr data-href="/sf1e/equipment/armor-upgrades/${encodeURIComponent(u.parentId)}" class="upgrade-row">
+              <td class="col-name">
+                <a href="/sf1e/equipment/armor-upgrades/${encodeURIComponent(u.parentId)}" class="upgrade-name-link">${escapeHtml(u.name)}</a>
+              </td>
+              <td class="col-num">${escapeHtml(u.level)}</td>
+              <td class="col-num">${formatPrice(u.price)}</td>
+              <td class="col-num">${escapeHtml(u.slots ?? '—')}</td>
+              <td class="col-armor-type">${escapeHtml(u.armorType ?? '—')}</td>
+              <td class="col-num">${escapeHtml(u.bulk ?? '—')}</td>
+            </tr>
+          `
+        )
+        .join('');
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      container.innerHTML = `
+        <div class="upgrade-table-card">
+          <div class="upgrade-table-scroll">
+            <table class="upgrade-table">
+              <thead>
+                <tr>
+                  <th>Улучшение</th>
+                  <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                    Ур. <span class="sort-arrow">${lvlArrow}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                    Цена <span class="sort-arrow">${priceArrow}</span>
+                  </th>
+                  <th class="th-center" title="Количество занимаемых ячеек улучшений">Ячейки</th>
+                  <th>Тип брони</th>
+                  <th class="th-center">Вес</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    armorFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      armorFilter.value = '';
+      sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.upgrade-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .upgrades-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .upgrade-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .upgrade-input,
+  .upgrade-select,
+  .upgrade-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .upgrade-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .upgrade-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .upgrade-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .upgrade-input:hover,
+  .upgrade-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .upgrade-input:focus,
+  .upgrade-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .upgrade-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .upgrade-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .upgrade-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .upgrade-level-input::-webkit-outer-spin-button,
+  .upgrade-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .upgrade-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .upgrade-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .upgrade-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .upgrade-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .upgrade-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .upgrade-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .upgrade-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .upgrade-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .upgrade-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .upgrade-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .upgrade-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .upgrade-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .upgrade-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .upgrade-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .upgrade-table th.th-center {
+    text-align: center;
+  }
+
+  .upgrade-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .upgrade-table th.th-sortable:hover,
+  .upgrade-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .upgrade-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .upgrade-row {
+    cursor: pointer;
+  }
+
+  .upgrade-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .upgrade-row:last-child td {
+    border-bottom: none;
+  }
+
+  .upgrade-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .upgrade-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .upgrade-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 220px;
+  }
+
+  .upgrade-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .upgrade-row:hover .upgrade-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-armor-type {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  html[data-system="sf1e"] .upgrade-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .upgrade-table th {
+    background: var(--bg-main);
+  }
+</style>

@@ -1,0 +1,452 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawFeats = await getCollection('sfFeats');
+
+const featsData = rawFeats.map((f) => ({
+  id: f.id,
+  title: f.data.title,
+  originalTitle: f.data.originalTitle || '',
+  combat: f.data.combat,
+  prerequisites: f.data.prerequisites || '',
+  shortDescription: f.data.shortDescription || '',
+  source: f.data.source || '',
+}));
+
+const allSources = [...new Set(featsData.map((f) => f.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Черты" system="sf1e">
+  <div class="feats-wrapper">
+    <div class="feat-db-controls">
+      <input
+        type="text"
+        placeholder="Поиск по названию, описанию, требованиям..."
+        class="feat-search"
+        id="feat-search"
+        autocomplete="off"
+      />
+
+      <select class="feat-select" id="feat-type-filter">
+        <option value="">Все типы</option>
+        <option value="combat">Боевая</option>
+        <option value="general">Общая</option>
+      </select>
+
+      <select class="feat-select" id="feat-prereq-filter">
+        <option value="">Любые требования</option>
+        <option value="none">Без требований</option>
+        <option value="has">С требованиями</option>
+      </select>
+
+      <select class="feat-select" id="feat-source-filter">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <select class="feat-select" id="feat-sort">
+        <option value="name-asc">Имя: А → Я</option>
+        <option value="no-prereq-first">Сначала без требований</option>
+        <option value="combat-first">Сначала боевые</option>
+      </select>
+
+      <button type="button" class="feat-reset-btn" id="reset-filters" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="feat-counter" id="feat-counter"></div>
+
+    <div class="feat-table">
+      <div class="feat-table-head">
+        <div>Черта</div>
+        <div>Требования</div>
+        <div>Краткий эффект</div>
+      </div>
+      <div class="feat-table-body" id="feat-grid"></div>
+    </div>
+  </div>
+
+  <script type="application/json" id="feats-data" set:html={JSON.stringify(featsData)} />
+
+  <script>
+    const dataEl = document.getElementById('feats-data');
+    const allFeats = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
+
+    const grid = document.getElementById('feat-grid')!;
+    const counter = document.getElementById('feat-counter')!;
+    const searchInput = document.getElementById('feat-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('feat-type-filter') as HTMLSelectElement;
+    const prereqFilter = document.getElementById('feat-prereq-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('feat-source-filter') as HTMLSelectElement;
+    const sortSelect = document.getElementById('feat-sort') as HTMLSelectElement;
+    const resetBtn = document.getElementById('reset-filters')!;
+
+    function escapeHtml(str: string): string {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function render() {
+      const q = searchInput.value.trim().toLowerCase();
+      const selType = typeFilter.value;
+      const selPrereq = prereqFilter.value;
+      const selSource = sourceFilter.value;
+      const sortMode = sortSelect.value;
+
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      prereqFilter.classList.toggle('has-value', Boolean(selPrereq));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selType || selPrereq || selSource));
+
+      const filtered = allFeats.filter((f: any) => {
+        const searchMatch =
+          !q ||
+          f.title.toLowerCase().includes(q) ||
+          f.originalTitle.toLowerCase().includes(q) ||
+          f.shortDescription.toLowerCase().includes(q) ||
+          f.prerequisites.toLowerCase().includes(q);
+
+        const typeMatch =
+          !selType ||
+          (selType === 'combat' && f.combat) ||
+          (selType === 'general' && !f.combat);
+        const prereqMatch =
+          !selPrereq ||
+          (selPrereq === 'none' && !f.prerequisites) ||
+          (selPrereq === 'has' && Boolean(f.prerequisites));
+        const sourceMatch = !selSource || f.source === selSource;
+
+        return searchMatch && typeMatch && prereqMatch && sourceMatch;
+      });
+
+      filtered.sort((a: any, b: any) => {
+        if (sortMode === 'no-prereq-first') {
+          const pA = a.prerequisites ? 1 : 0;
+          const pB = b.prerequisites ? 1 : 0;
+          if (pA !== pB) return pA - pB;
+        }
+        if (sortMode === 'combat-first') {
+          const cA = a.combat ? 0 : 1;
+          const cB = b.combat ? 0 : 1;
+          if (cA !== cB) return cA - cB;
+        }
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      counter.textContent =
+        filtered.length === allFeats.length
+          ? `Всего: ${allFeats.length}`
+          : `Найдено: ${filtered.length} из ${allFeats.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">По заданным фильтрам черты не найдены</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered
+        .map((f: any) => {
+          const safeTitle = escapeHtml(f.title);
+          const safeOrig = escapeHtml(f.originalTitle);
+          const safeSource = escapeHtml(f.source);
+          const safeDesc = escapeHtml(f.shortDescription);
+          const safePrereq = escapeHtml(f.prerequisites);
+
+          const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+
+          const prereqHtml = safePrereq
+            ? `<div class="feat-col-prereq">${safePrereq}</div>`
+            : `<div class="feat-col-prereq is-empty">—</div>`;
+
+          return `
+            <a href="/sf1e/feats/${encodeURIComponent(f.id)}" class="feat-row ${f.combat ? 'is-combat' : ''}">
+              <div class="feat-col-name">
+                <span class="feat-name" title="${tooltip}">${safeTitle}</span>
+                ${safeSource ? `<span class="feat-source">${safeSource}</span>` : ''}
+              </div>
+              ${prereqHtml}
+              <div class="feat-col-desc">${safeDesc || '—'}</div>
+            </a>
+          `;
+        })
+        .join('');
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    prereqFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    sortSelect.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      typeFilter.value = '';
+      prereqFilter.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .feats-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  /* === ПАНЕЛЬ ФИЛЬТРОВ === */
+  .feat-db-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .feat-search,
+  .feat-select,
+  .feat-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .feat-search {
+    flex: 2;
+    min-width: 200px;
+  }
+  .feat-search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .feat-select {
+    flex: 1;
+    min-width: 130px;
+    cursor: pointer;
+  }
+
+  .feat-search:hover,
+  .feat-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .feat-search:focus,
+  .feat-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .feat-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .feat-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .feat-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .feat-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .feat-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* === ТАБЛИЦА ЧЕРТ === */
+  .feat-table {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  /* Общая сетка колонок для шапки и строк: Название | Требования | Эффект */
+  .feat-table-head,
+  .feat-row {
+    display: grid;
+    grid-template-columns: minmax(190px, 1.15fr) minmax(170px, 1fr) 2.2fr;
+    gap: 12px;
+    align-items: baseline;
+    padding: 7px 12px;
+  }
+
+  .feat-table-head {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    padding-left: 15px; /* компенсация 3px левой полоски у строк */
+  }
+
+  .feat-table-body .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+.feat-row {
+    text-decoration: none;
+    color: var(--text-main);
+    border-bottom: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--link-cond);
+    transition: background-color 0.1s, border-left-color 0.1s;
+  }
+
+  .feat-row:last-child {
+    border-bottom: none;
+  }
+
+  .feat-row.is-combat {
+    border-left-color: #e05d5d;
+  }
+
+  .feat-row:hover {
+    background: var(--bg-card-hover);
+    border-left-color: var(--accent);
+  }
+
+  /* Колонка 1: Название + бейдж + источник */
+  .feat-col-name {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .feat-title-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .feat-name {
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    line-height: 1.25;
+  }
+
+  .feat-row:hover .feat-name {
+    color: var(--accent);
+  }
+
+  .feat-tag-combat {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #e05d5d;
+    background: rgba(224, 93, 93, 0.12);
+    border: 1px solid rgba(224, 93, 93, 0.3);
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.2;
+    flex-shrink: 0;
+  }
+
+  .feat-source {
+    font-family: var(--font-mono);
+    font-size: 0.63rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  /* Колонка 2: Требования */
+  .feat-col-prereq {
+    font-size: 0.78rem;
+    line-height: 1.35;
+    color: var(--text-secondary);
+  }
+
+  .feat-col-prereq.is-empty {
+    color: var(--text-muted);
+    opacity: 0.5;
+  }
+
+  /* Колонка 3: Описание */
+  .feat-col-desc {
+    font-size: 0.8rem;
+    line-height: 1.38;
+    color: var(--text-main);
+  }
+
+  /* === АДАПТИВ ПОД МОБИЛКИ === */
+  @media (max-width: 768px) {
+    .feat-table-head {
+      display: none;
+    }
+
+    .feat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 9px 12px;
+    }
+
+    .feat-col-prereq {
+      font-size: 0.75rem;
+    }
+
+    .feat-col-prereq:not(.is-empty)::before {
+      content: 'Треб.: ';
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .feat-col-prereq.is-empty {
+      display: none;
+    }
+  }
+</style>
