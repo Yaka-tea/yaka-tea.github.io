@@ -1,9 +1,7 @@
-// @ts-check
 import { defineConfig } from 'astro/config';
-
 import mdx from '@astrojs/mdx';
 
-// https://astro.build/config
 export default defineConfig({
-  site: 'https://yakatea.github.io',
+  site: 'https://yaka-tea.github.io',
+  integrations: [mdx()],
 });
