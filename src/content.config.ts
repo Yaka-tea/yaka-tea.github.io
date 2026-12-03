@@ -171,7 +171,7 @@ const sfSpells = defineCollection({
       'Воплощение', 'Иллюзия', 'Некромантия', 'Преобразование', 'Универсальная'
     ]),
     descriptors: z.array(z.string()).default([]),
-    levels: z.record(z.string(), z.number()), // Например: { "Мистик": 1, "Техномант": 1 }
+    levels: z.record(z.string(), z.union([z.number(), z.string()])), // Например: { "Мистик": 1, "Техномант": 1 }
     castingTime: z.string(),
     range: z.string(),
     targetOrArea: z.string(),
@@ -493,6 +493,15 @@ const sfRules = defineCollection({
   }),
 });
 
+const sfGlossary = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/sf1e/glossary' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    group: z.string().default('Общие термины'),
+  }),
+});
+
 // Регистрируем все 9 коллекций в Astro
 export const collections = {
   // Pathfinder 1e
@@ -522,5 +531,6 @@ export const collections = {
   sfAugmentations,
   sfItems,
   sfRules,
-  sfNews
+  sfNews,
+  sfGlossary
 };

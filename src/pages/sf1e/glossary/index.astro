@@ -1,0 +1,664 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const rawEntries = await getCollection('sfGlossary');
+
+// Порядок групп в режиме «По группам» (остальные отсортируются ниже по алфавиту)
+const GROUP_ORDER = [
+  'Действия',
+  'Области воздействия',
+  'Состояния',
+  'Типы урона',
+  'Общие термины',
+];
+
+const entries = await Promise.all(
+  rawEntries
+    .sort((a, b) => a.data.title.localeCompare(b.data.title, 'ru'))
+    .map(async (entry) => {
+      const { Content } = await render(entry);
+      const slug = entry.id.replace(/\.md$/, '').replace(/\//g, '-');
+      return {
+        slug,
+        title: entry.data.title,
+        originalTitle: entry.data.originalTitle ?? '',
+        group: entry.data.group,
+        searchText: `${entry.data.title} ${entry.data.originalTitle ?? ''} ${entry.body ?? ''}`
+          .toLowerCase()
+          .replace(/[#*_`[\]()]/g, ' '),
+        Content,
+      };
+    })
+);
+
+const groupMap = new Map<string, typeof entries>();
+for (const item of entries) {
+  if (!groupMap.has(item.group)) groupMap.set(item.group, []);
+  groupMap.get(item.group)!.push(item);
+}
+
+const groupedNav = Array.from(groupMap.entries())
+  .sort(([a], [b]) => {
+    const idxA = GROUP_ORDER.indexOf(a);
+    const idxB = GROUP_ORDER.indexOf(b);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return a.localeCompare(b, 'ru');
+  })
+  .map(([group, items]) => ({ group, items }));
+
+// Таблица базовых сокращений Starfinder 1e (разбита на 2 колонки, как на скриншоте)
+const abbreviationsLeft = [
+  ['ББА', 'Базовый бонус атаки'],
+  ['ЭКД', 'Энергетический класс брони'],
+  ['ККД', 'Кинетический класс брони'],
+  ['ПЗ', 'Пункты здоровья'],
+  ['ПВ', 'Пункты выносливости'],
+  ['ПР', 'Пункты решимости'],
+  ['Сл', 'Сложность проверки'],
+  ['ПО', 'Показатель опасности'],
+  ['УЗ', 'Устойчивость к заклинаниям'],
+  ['СУ', 'Снижение урона'],
+];
+
+const abbreviationsRight = [
+  ['Сил', 'Сила'],
+  ['Лов', 'Ловкость'],
+  ['Тел', 'Телосложение'],
+  ['Инт', 'Интеллект'],
+  ['Мдр', 'Мудрость'],
+  ['Хар', 'Харизма'],
+  ['Стк', 'Испытание Стойкости'],
+  ['Реа', 'Испытание Реакции'],
+  ['Вол', 'Испытание Воли'],
+  ['кр', 'Кредиты'],
+];
+---
+
+<BaseLayout title="Глоссарий правил" system="sf1e">
+  <div class="glossary-layout" id="glossary-top">
+    <!-- ОСНОВНАЯ ЧАСТЬ -->
+    <div class="glossary-main detail-card">
+      <header class="glossary-header">
+        <h1>Глоссарий правил</h1>
+      </header>
+
+      <!-- Вступление и сокращения (скрываются при активном поиске) -->
+      <section class="glossary-intro description" id="glossary-intro">
+        <p>
+          В глоссарии собраны основные термины, действия, состояния и сокращения, используемые в правилах Starfinder 1e.
+        </p>
+
+        <div class="abbr-block">
+          <div class="abbr-heading">Сокращения</div>
+          <div class="abbr-grid">
+            <div class="table-wrap abbr-table-wrap">
+              <table class="abbr-table">
+                <tbody>
+                  {abbreviationsLeft.map(([code, desc]) => (
+                    <tr>
+                      <td class="abbr-code">{code}</td>
+                      <td>{desc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="table-wrap abbr-table-wrap">
+              <table class="abbr-table">
+                <tbody>
+                  {abbreviationsRight.map(([code, desc]) => (
+                    <tr>
+                      <td class="abbr-code">{code}</td>
+                      <td>{desc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Статьи глоссария -->
+      <div class="glossary-entries" id="glossary-entries">
+        {entries.map(({ slug, title, originalTitle, searchText, Content }) => (
+          <article
+            class="glossary-entry"
+            id={slug}
+            data-slug={slug}
+            data-search={searchText}
+          >
+            <header class="entry-header">
+              <h2 class="entry-title">
+                {title}
+                {originalTitle && (
+                  <span class="entry-orig"> [{originalTitle}]</span>
+                )}
+              </h2>
+              <div class="entry-actions">
+                <button
+                  type="button"
+                  class="entry-action-btn"
+                  data-copy-hash={slug}
+                  title="Скопировать ссылку на термин"
+                >
+                  #
+                </button>
+                <a
+                  href="#glossary-top"
+                  class="entry-action-btn"
+                  title="Наверх"
+                >
+                  ↑
+                </a>
+              </div>
+            </header>
+
+            <div class="description">
+              <Content />
+            </div>
+          </article>
+        ))}
+
+        <p class="empty-msg" id="glossary-empty" hidden>
+          По вашему запросу термины не найдены.
+        </p>
+      </div>
+    </div>
+
+    <!-- ПРАВАЯ ПАНЕЛЬ НАВИГАЦИИ -->
+    <aside class="glossary-aside" aria-label="Навигация по глоссарию">
+      <div class="glossary-search-box">
+        <input
+          type="search"
+          id="glossary-search"
+          class="glossary-search-input"
+          placeholder="Поиск..."
+          autocomplete="off"
+        />
+        <button
+          type="button"
+          id="glossary-clear"
+          class="glossary-clear-btn"
+          title="Очистить поиск"
+          hidden
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="glossary-mode-tabs" role="tablist">
+        <button
+          type="button"
+          class="mode-tab"
+          data-mode="alpha"
+          role="tab"
+          aria-selected="false"
+        >
+          По алфавиту
+        </button>
+        <button
+          type="button"
+          class="mode-tab is-active"
+          data-mode="group"
+          role="tab"
+          aria-selected="true"
+        >
+          По группам
+        </button>
+      </div>
+
+      <nav class="glossary-nav-list">
+        <!-- Режим 1: По группам -->
+        <div id="nav-by-group">
+          {groupedNav.map(({ group, items }) => (
+            <div class="nav-group" data-nav-group>
+              <div class="nav-group-title">{group}</div>
+              <ul class="nav-items">
+                {items.map((item) => (
+                  <li data-nav-slug={item.slug}>
+                    <a href={`#${item.slug}`} class="nav-link" data-link-slug={item.slug}>
+                      {item.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <!-- Режим 2: По алфавиту -->
+        <div id="nav-by-alpha" hidden>
+          <ul class="nav-items nav-items--flat">
+            {entries.map((item) => (
+              <li data-nav-slug={item.slug}>
+                <a href={`#${item.slug}`} class="nav-link" data-link-slug={item.slug}>
+                  {item.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </nav>
+    </aside>
+  </div>
+</BaseLayout>
+
+<script>
+  const searchInput = document.getElementById('glossary-search') as HTMLInputElement | null;
+  const clearBtn = document.getElementById('glossary-clear') as HTMLButtonElement | null;
+  const introEl = document.getElementById('glossary-intro');
+  const emptyEl = document.getElementById('glossary-empty');
+  const entries = Array.from(document.querySelectorAll<HTMLElement>('.glossary-entry'));
+
+  const modeTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-tab'));
+  const navByGroup = document.getElementById('nav-by-group');
+  const navByAlpha = document.getElementById('nav-by-alpha');
+  const navGroups = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-group]'));
+  const navItems = Array.from(document.querySelectorAll<HTMLElement>('[data-nav-slug]'));
+  const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-link-slug]'));
+
+  // 1. Живая фильтрация статей и правой панели
+  function applyFilter() {
+    if (!searchInput) return;
+    const query = searchInput.value.trim().toLowerCase();
+
+    if (clearBtn) clearBtn.hidden = query.length === 0;
+    if (introEl) introEl.hidden = query.length > 0;
+
+    const visibleSlugs = new Set<string>();
+
+    for (const entry of entries) {
+      const text = entry.dataset.search || '';
+      const match = !query || text.includes(query);
+      entry.hidden = !match;
+      if (match && entry.dataset.slug) {
+        visibleSlugs.add(entry.dataset.slug);
+      }
+    }
+
+    for (const li of navItems) {
+      const slug = li.dataset.navSlug || '';
+      li.hidden = !visibleSlugs.has(slug);
+    }
+
+    for (const grp of navGroups) {
+      const hasVisible = grp.querySelector('li:not([hidden])') !== null;
+      grp.hidden = !hasVisible;
+    }
+
+    if (emptyEl) {
+      emptyEl.hidden = visibleSlugs.size > 0;
+    }
+  }
+
+  searchInput?.addEventListener('input', applyFilter);
+
+  clearBtn?.addEventListener('click', () => {
+    if (!searchInput) return;
+    searchInput.value = '';
+    searchInput.focus();
+    applyFilter();
+  });
+
+  // 2. Переключение «По алфавиту» / «По группам»
+  modeTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const mode = tab.dataset.mode;
+      modeTabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      if (navByGroup && navByAlpha) {
+        navByGroup.hidden = mode !== 'group';
+        navByAlpha.hidden = mode !== 'alpha';
+      }
+    });
+  });
+
+
+
+  // 4. Подсветка активного термина в правой панели при прокрутке
+  function setActiveSlug(slug: string) {
+    for (const link of navLinks) {
+      link.classList.toggle('is-current', link.dataset.linkSlug === slug);
+    }
+  }
+
+  if ('IntersectionObserver' in window && entries.length > 0) {
+    const observer = new IntersectionObserver(
+      (obsEntries) => {
+        const visible = obsEntries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const slug = (visible[0].target as HTMLElement).dataset.slug;
+          if (slug) setActiveSlug(slug);
+        }
+      },
+      { rootMargin: '-60px 0px -70% 0px', threshold: 0 }
+    );
+
+    entries.forEach((el) => observer.observe(el));
+  }
+</script>
+
+<style>
+  .glossary-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.25rem;
+    width: 100%;
+  }
+
+  .glossary-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .glossary-header {
+    padding-bottom: 0.65rem;
+    margin-bottom: 1rem;
+    border-bottom: 2px solid var(--border-color);
+  }
+
+  .glossary-header h1 {
+    margin: 0;
+    font-size: 1.55rem;
+    color: var(--sf-navy);
+    line-height: 1.2;
+  }
+
+  .glossary-intro {
+    padding-bottom: 1.15rem;
+    margin-bottom: 1.15rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  /* Таблица сокращений */
+  .abbr-block {
+    margin-top: 0.9rem;
+  }
+
+  .abbr-heading {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 0.45rem;
+  }
+
+  .abbr-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .abbr-table-wrap {
+    width: 100%;
+    margin: 0;
+  }
+
+  .abbr-code {
+    width: 1%;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--sf-navy);
+    background-color: var(--bg-inset);
+  }
+
+  /* Статьи глоссария */
+  .glossary-entry {
+    padding: 1.1rem 0;
+    border-bottom: 1px solid var(--border-subtle);
+    scroll-margin-top: calc(var(--topbar-height) + 1rem);
+  }
+
+  .glossary-entry:first-child {
+    padding-top: 0;
+  }
+
+  .glossary-entry:last-of-type {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .entry-header {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.6rem;
+    padding-bottom: 0.35rem;
+  }
+
+  /* Линия под заголовком в стиле .description h2::after для SF1e */
+  .entry-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: linear-gradient(
+      90deg,
+      var(--accent) 0%,
+      var(--border-strong) 40%,
+      transparent 100%
+    );
+  }
+
+  .entry-title {
+    margin: 0;
+    font-size: 1.15rem;
+    color: var(--sf-navy);
+    line-height: 1.25;
+  }
+
+  .entry-orig {
+    font-family: var(--font-sans);
+    font-size: 0.76em;
+    font-weight: 400;
+    color: var(--text-muted);
+  }
+
+  .entry-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .entry-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  }
+
+  .entry-action-btn:hover {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+  }
+
+  /* === ПРАВАЯ ПАНЕЛЬ НАВИГАЦИИ (в стиле SF1e .sidebar) === */
+  .glossary-aside {
+    position: sticky;
+    top: calc(var(--topbar-height) + 1rem);
+    width: 248px;
+    flex-shrink: 0;
+    max-height: calc(100vh - var(--topbar-height) - 2rem);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-top: 3px solid var(--sf-navy);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .glossary-search-box {
+    position: relative;
+    padding: 0.55rem;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .glossary-search-input {
+    width: 100%;
+    padding: 5px 26px 5px 9px;
+    font-size: 0.84rem;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+  }
+
+  .glossary-search-input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .glossary-clear-btn {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    cursor: pointer;
+    padding: 2px 4px;
+  }
+
+  .glossary-clear-btn:hover {
+    color: var(--accent);
+  }
+
+  .glossary-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .mode-tab {
+    padding: 7px 4px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+  }
+
+  .mode-tab:hover {
+    color: var(--text-main);
+    background: var(--bg-card-hover);
+  }
+
+  .mode-tab.is-active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: var(--bg-card);
+    font-weight: 700;
+  }
+
+  .glossary-nav-list {
+    overflow-y: auto;
+    padding: 0.55rem 0.45rem;
+  }
+
+  .nav-group {
+    margin-bottom: 0.7rem;
+  }
+
+  .nav-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .nav-group-title {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+    padding: 0 8px;
+  }
+
+  .nav-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .nav-link {
+    display: block;
+    padding: 3px 8px 3px 10px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    border-left: 3px solid transparent;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    text-decoration: none;
+    transition: background-color 0.1s ease, color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .nav-link:hover {
+    background: var(--bg-card-hover);
+    color: var(--text-main);
+    border-left-color: var(--border-strong);
+  }
+
+  .nav-link.is-current {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Адаптив */
+  @media (max-width: 1024px) {
+    .glossary-layout {
+      flex-direction: column-reverse;
+    }
+
+    .glossary-aside {
+      position: static;
+      width: 100%;
+      max-height: 290px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .abbr-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

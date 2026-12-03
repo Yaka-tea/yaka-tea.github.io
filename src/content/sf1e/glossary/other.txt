@@ -1,0 +1,48 @@
+
+Действия
+Базовые типы действий и частые боевые процедуры:
+
+Типы действий: standard actions, move actions, swift actions, full actions, reactions, other actions.
+
+Конкретные действия: attack action, full attacks, attacks of opportunity, guarded step, feint, aid another, stabilize, take 10 and take 20.
+
+Боевые манёвры (combat maneuvers): bull rush, dirty trick, disarm, grapple, reposition, sunder, trip (можно одной статьёй или по отдельности).
+
+Области воздействия
+Геометрия и базовые параметры эффектов:
+
+Формы и зоны: area of effect, burst, cone, cylinder, emanation, line, sphere, spread.
+
+Свойства эффектов: shapable (S), dismissible (D), duration, line of effect, line of sight, target.
+
+Типы урона
+kinetic (дробящий, колющий, рубящий), energy types (кислота, холод, электричество, огонь, звук), nonlethal damage.
+
+Особые способности и чувства (можно вынести в отдельную группу или в «Общие термины»)
+Типы способностей: extraordinary (Ex), spell-like (Sp), supernatural (Su).
+
+Чувства и видимость: senses (точные и неточные), blindsense, blindsight, darkvision, low-light vision, sense through, unseen creatures, invisible, awareness.
+
+Защитные и прочие свойства: damage reduction (DR), energy resistance, spell resistance (SR), incorporeal, telepathy / limited telepathy.
+
+Общие термины
+Ядро игровой математики, к которому постоянно отсылают правила:
+
+Характеристики и урон им: ability scores / modifiers / key ability score, ability damage, ability drain, negative levels.
+
+Защита и здоровье: Armor Class (EAC, KAC), Hit Points, Stamina Points, Resolve Points, temporary Hit Points, healing.
+
+Атаки и броски: attack rolls (melee, ranged), automatic misses and hits, critical hit, Difficulty Class (DC), saving throws (Fortitude, Reflex, Will), initiative, surprise.
+
+Позиционирование и модификаторы: bonuses, penalties, modifier, concealment, cover, flanking, reach and threatening (threatened squares), size and space, speed.
+
+Прочая база: bulk / carrying capacity, caster level (CL), challenge rating (CR), item level, proficiency, significant enemies, reroll / rolling twice / rounding / multiplying.
+
+2. Пограничное (на твоё усмотрение)
+Сокращения — в таблицу в шапке глоссария, а не отдельными статьями: AC, EAC, KAC, APL, BP, CL, CR, CT, D, DC, DR, DT, Ex, GM, HP, mk, NPC, PC, PCU, RP, RPG, S, Sp, SP, SR, Su, TL, UPB, XP, AG. У тебя в шапке уже есть блок под двухколоночную таблицу сокращений.
+
+Дескрипторы заклинаний (descriptors): calling, charm, compulsion, creation, language-dependent, mind-affecting, pain, scrying, sense-dependent, shadow, summoning, teleportation. Удобно добавить отдельной группой Дескрипторы, если их нет на отдельной странице правил магии.
+
+Свойства оружия и критические эффекты: analog, archaic, automatic, blast, block, boost, bright, disarm, entangle, explode, injection, line, nonlethal, operative, penetrating, powered, quick reload, reach, sniper, stun, thrown, trip, unwieldy и криты (arc, bleed, burn, corrode, deafen, injection DC +2, knockdown, severe wound, staggered, stunned, wound). Если у тебя они уже работают через тултипы /weapon-properties/..., в глоссарий их можно не дублировать, чтобы не раздувать список — либо вынести отдельной группой «Свойства оружия».
+
+Термины звездолётов: BP, CT, DT, Hull Points, PCU, Shield Points, TL (target lock), gunnery check. Можно оставить в разделе космического боя, а в глоссарии ограничиться расшифровкой в таблице сокращений.

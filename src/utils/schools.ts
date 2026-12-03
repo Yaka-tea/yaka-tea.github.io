@@ -11,7 +11,7 @@ export const ALL_SCHOOLS: SchoolInfo[] = [
   { key: 'necromancy',    label: 'Некромантия' },
   { key: 'abjuration',    label: 'Ограждение' },
   { key: 'enchantment',   label: 'Очарование' },
-  { key: 'transmutation', label: 'Преобразования' },
+  { key: 'transmutation', label: 'Преобразование' },
   { key: 'divination',    label: 'Прорицание' },
   { key: 'universal',     label: 'Универсальная' },
 ];

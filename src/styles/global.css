@@ -919,15 +919,15 @@ details.callout summary {
 }
 
 /* === ЦВЕТА И ИКОНКИ ШКОЛ МАГИИ === */
-[data-school="evocation"]     { --school-color: #b82b00; }
-[data-school="illusion"]      { --school-color: #8200be; }
-[data-school="necromancy"]    { --school-color: #008665; }
-[data-school="conjuration"]   { --school-color: #a1a31a; }
-[data-school="abjuration"]    { --school-color: #71c3db; }
-[data-school="enchantment"]   { --school-color: #ff4cd8; }
-[data-school="divination"]    { --school-color: #1003c5; }
-[data-school="transmutation"] { --school-color: #199400; }
-[data-school="universal"]     { --school-color: #8a91a6; }
+[data-school="evocation"]     { --school-color: #ff4800; }
+[data-school="illusion"]      { --school-color: #ae00ff; }
+[data-school="necromancy"]    { --school-color: #01d6a1; }
+[data-school="conjuration"]   { --school-color: #ff9900; }
+[data-school="abjuration"]    { --school-color: #00c3ff; }
+[data-school="enchantment"]   { --school-color: #ff33ee; }
+[data-school="divination"]    { --school-color: #eeff00; }
+[data-school="transmutation"] { --school-color: #31911e; }
+[data-school="universal"]     { --school-color: #9e9e9e; }
 
 /* Пути к иконкам: PF1e */
 [data-school="abjuration"]    { --school-icon: url('/icons/schools/pf1e/abjuration.svg'); }
