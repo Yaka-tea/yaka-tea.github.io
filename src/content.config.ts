@@ -237,6 +237,19 @@ const sfThemes = defineCollection({
   }),
 });
 
+const sfArchetypes = defineCollection({
+  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/sf1e/archetypes" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    description: z.string().optional(), // Краткая выжимка для списка/карточки
+    image: z.string().optional(),       // Путь к арту, например: "/images/sf1e/archetypes/star-farer.webp"
+    // В SF1e архетипы по умолчанию подходят всем классам, но некоторые требуют конкретных условий
+    prerequisites: z.string().optional(), 
+    source: z.string().default('Основная книга правил'),
+  }),
+});
+
 const sfRaces = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/races" }),
   schema: z.object({
@@ -520,6 +533,7 @@ export const collections = {
   sfClassOptions,
   sfClasses,
   sfThemes,
+  sfArchetypes,
   sfRaces,
   sfBestiary,
   sfWeapons,

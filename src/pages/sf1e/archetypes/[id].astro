@@ -1,0 +1,146 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const archetypes = await getCollection('sfArchetypes');
+  return archetypes.map((arch) => ({
+    params: { id: arch.id },
+    props: { arch },
+  }));
+}
+
+const { arch } = Astro.props;
+const { data } = arch;
+const { Content } = await render(arch);
+---
+
+<BaseLayout title={data.title} system="sf1e">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="archetype-detail-header">
+        {data.image && (
+          <img src={data.image} alt={data.title} class="archetype-detail-avatar" />
+        )}
+
+        <div class="archetype-detail-meta">
+          <div class="title-group">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+            {data.source && (
+              <span class="source-tag" title="Источник">{data.source}</span>
+            )}
+          </div>
+
+          {data.prerequisites && (
+            <div class="archetype-submeta">
+              <span class="meta-pill">
+                <strong>Требования:</strong> {data.prerequisites}
+              </span>
+            </div>
+          )}
+
+          {data.description && <p class="archetype-lead">{data.description}</p>}
+        </div>
+      </header>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .archetype-detail-header {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .archetype-detail-avatar {
+    width: 88px;
+    height: 88px;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    box-shadow: var(--shadow-sm);
+    flex-shrink: 0;
+  }
+
+  .archetype-detail-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .archetype-submeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.45rem;
+  }
+
+  .meta-pill {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 2px 8px;
+    border-radius: 6px;
+    line-height: 1.35;
+  }
+
+  .meta-pill strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .archetype-lead {
+    margin: 0.45rem 0 0 0;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+</style>
