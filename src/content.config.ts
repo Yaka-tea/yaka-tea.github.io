@@ -467,10 +467,18 @@ const sfStarships = defineCollection({
   schema: z.object({
     title: z.string(),
     originalTitle: z.string().optional(),
-    tier: z.union([z.number(), z.string()]).optional(), // Уровень корабля
-    frame: z.string().optional(),                       // Корпус
+    tier: z.union([z.number(), z.string()]).optional(),
+    frame: z.string().optional(),                       
     size: z.string().optional(),
     source: z.string().default('Основная книга правил'),
+  }),
+});
+
+const sfNews = defineCollection({
+  loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/sf1e/news" }),
+  schema: z.object({
+    title: z.string(),
+    date: z.coerce.date(), 
   }),
 });
 
@@ -513,5 +521,6 @@ export const collections = {
   sfArmorUpgrades,
   sfAugmentations,
   sfItems,
-  sfRules
+  sfRules,
+  sfNews
 };

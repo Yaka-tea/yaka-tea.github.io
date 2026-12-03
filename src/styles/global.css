@@ -4,16 +4,49 @@
 
 @font-face {
   font-family: 'Mookmania';
-  src: url('/fonts/Mookmania.ttf') format('truetype');
-  font-weight: normal;
+  src: url('/fonts/Mookmania.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Mookmania';
+  src: url('/fonts/Mookmania Bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Mookmania';
+  src: url('/fonts/Mookmania Italic.otf') format('opentype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Mookmania';
+  src: url('/fonts/Mookmania Bold Italic.otf') format('opentype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+/* === AUTOPROM PRO (SF1e) === */
+@font-face {
+  font-family: 'AutopromPro';
+  src: url('/fonts/Stefan Stoychev - AutopromPro-Thin.otf') format('opentype');
+  font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: 'AutopromPro';
-  src: url('/fonts/AutopromPro.ttf') format('truetype');
-  font-weight: normal;
+  src: url('/fonts/Stefan Stoychev - AutopromPro-BlackItaRounded.otf') format('opentype');
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
