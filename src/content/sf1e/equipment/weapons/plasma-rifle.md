@@ -48,4 +48,10 @@ models:
     special: "[Линейное](/weapon-properties/line), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/yellow-star-plasma-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Плазменная винтовка, жёлтая звезда</figcaption>
+</figure>
+
+
 Плазменные винтовки выстреливают длинными линиями ионизированной плазмы, которые пронзают предметы и противников на своём пути.

@@ -48,4 +48,10 @@ models:
     special: "[Аналоговое](/weapon-properties/analog)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 15%;">
+  <img src="/images/sf1e/weapons/tactical-semi-auto-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Полуавтоматический пистолет, тактический</figcaption>
+</figure>
+
+
 Полуавтоматический механизм этого пистолета выбрасывает стреляные гильзы и досылает новые в ствол, пока в магазине остаются патроны.

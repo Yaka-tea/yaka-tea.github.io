@@ -1,32 +1,97 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getMonsterTypeName } from '../../../utils/bestiaryIcons';
 
 const rawMonsters = await getCollection('sfBestiary');
 
-const monstersData = rawMonsters.map((m) => ({
-  id: m.id,
-  title: m.data.title,
-  originalTitle: m.data.originalTitle || '',
-  cr: m.data.cr,
-  alignment: m.data.alignment || '',
-  size: m.data.size || '',
-  type: m.data.type,
-  hp: m.data.hp ?? null,
-  rp: m.data.rp ?? null,
-  eac: m.data.eac ?? null,
-  kac: m.data.kac ?? null,
-  image: m.data.image || '',
-  source: m.data.source || '',
-}));
+const monstersData = rawMonsters.map((m) => {
+  const baseType = getMonsterTypeName(m.data.type) || m.data.type || '';
+  const subtype = m.data.subtype?.trim() || '';
+  const typeDisplay = baseType && subtype ? `${baseType} (${subtype})` : baseType || subtype;
+
+  return {
+    id: m.id,
+    title: m.data.title,
+    originalTitle: m.data.originalTitle || '',
+    cr: String(m.data.cr),
+    alignment: m.data.alignment || '',
+    size: m.data.size || '',
+    type: baseType,
+    typeDisplay,
+    hp: m.data.hp ?? null,
+    rp: m.data.rp ?? null,
+    eac: m.data.eac ?? null,
+    kac: m.data.kac ?? null,
+    image: m.data.image || '',
+    source: m.data.source || '',
+  };
+});
+
+function parseCRValue(val: string | number): number {
+  const str = String(val ?? '').trim();
+  if (!str) return -1;
+  if (str.includes('/')) {
+    const [num, den] = str.split('/').map(Number);
+    return den ? num / den : -1;
+  }
+  const num = Number(str);
+  return isNaN(num) ? -1 : num;
+}
+
+const SIZE_ORDER = [
+  'мельчайший',
+  'миниатюрный',
+  'крошечный',
+  'маленький',
+  'средний',
+  'большой',
+  'огромный',
+  'гигантский',
+  'колоссальный',
+];
+
+const ALIGNMENT_ORDER = ['ПД', 'НД', 'ХД', 'ПН', 'Н', 'ХН', 'ПЗ', 'НЗ', 'ХЗ'];
 
 const uniqueTypes = [...new Set(monstersData.map((m) => m.type).filter(Boolean))].sort((a, b) =>
   a.localeCompare(b, 'ru')
 );
 
+const uniqueSizes = [...new Set(monstersData.map((m) => m.size).filter(Boolean))].sort((a, b) => {
+  const ia = SIZE_ORDER.indexOf(a.toLowerCase());
+  const ib = SIZE_ORDER.indexOf(b.toLowerCase());
+  if (ia !== -1 && ib !== -1) return ia - ib;
+  if (ia !== -1) return -1;
+  if (ib !== -1) return 1;
+  return a.localeCompare(b, 'ru');
+});
+
+const uniqueCRs = [...new Set(monstersData.map((m) => m.cr).filter(Boolean))].sort(
+  (a, b) => parseCRValue(a) - parseCRValue(b)
+);
+
+const uniqueAlignments = [...new Set(monstersData.map((m) => m.alignment).filter(Boolean))].sort(
+  (a, b) => {
+    const ia = ALIGNMENT_ORDER.indexOf(a.toUpperCase());
+    const ib = ALIGNMENT_ORDER.indexOf(b.toUpperCase());
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b, 'ru');
+  }
+);
+
 const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean))].sort((a, b) =>
   a.localeCompare(b, 'ru')
 );
+
+const multiFilters = [
+  { key: 'type', label: 'Вид', options: uniqueTypes },
+  { key: 'size', label: 'Размер', options: uniqueSizes },
+  { key: 'cr', label: 'Опасность', options: uniqueCRs, prefix: 'ПО ' },
+  { key: 'alignment', label: 'Мировоззрение', options: uniqueAlignments },
+  { key: 'source', label: 'Источник', options: allSources },
+];
 ---
 
 <BaseLayout title="Бестиарий" system="sf1e">
@@ -40,17 +105,34 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
         autocomplete="off"
       />
 
-      <select class="bestiary-select" id="bestiary-type-filter">
-        <option value="">Все типы</option>
-        {uniqueTypes.map((t) => <option value={t.toLowerCase()}>{t}</option>)}
-      </select>
+      {multiFilters.map((filter) => (
+        <div class="ms-dropdown" data-filter={filter.key} data-label={filter.label}>
+          <button
+            type="button"
+            class="ms-trigger"
+            aria-expanded="false"
+            aria-haspopup="listbox"
+          >
+            <span class="ms-trigger-text">{filter.label}</span>
+            <span class="ms-arrow" aria-hidden="true">▾</span>
+          </button>
 
-      <select class="bestiary-select" id="bestiary-source-filter">
-        <option value="">Все источники</option>
-        {allSources.map((s) => <option value={s}>{s}</option>)}
-      </select>
+          <div class="ms-menu" role="listbox" aria-multiselectable="true">
+            {filter.options.length > 0 ? (
+              filter.options.map((opt) => (
+                <label class="ms-option">
+                  <input type="checkbox" value={opt} />
+                  <span>{filter.prefix ? `${filter.prefix}${opt}` : opt}</span>
+                </label>
+              ))
+            ) : (
+              <div class="ms-empty">Нет значений</div>
+            )}
+          </div>
+        </div>
+      ))}
 
-      <select class="bestiary-select" id="bestiary-sort">
+      <select class="bestiary-select" id="bestiary-sort" aria-label="Сортировка">
         <option value="cr-asc">ПО: по возрастанию</option>
         <option value="cr-desc">ПО: по убыванию</option>
         <option value="name-asc">Имя: А → Я</option>
@@ -79,10 +161,18 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
     const grid = document.getElementById('bestiary-grid')!;
     const counter = document.getElementById('bestiary-counter')!;
     const searchInput = document.getElementById('bestiary-search') as HTMLInputElement;
-    const typeFilter = document.getElementById('bestiary-type-filter') as HTMLSelectElement;
-    const sourceFilter = document.getElementById('bestiary-source-filter') as HTMLSelectElement;
     const sortSelect = document.getElementById('bestiary-sort') as HTMLSelectElement;
     const resetBtn = document.getElementById('reset-filters')!;
+    const dropdowns = Array.from(document.querySelectorAll<HTMLElement>('.ms-dropdown'));
+
+    // Состояние выбранных значений по каждому фильтру
+    const selectedFilters: Record<string, Set<string>> = {
+      type: new Set(),
+      size: new Set(),
+      cr: new Set(),
+      alignment: new Set(),
+      source: new Set(),
+    };
 
     function escapeHtml(str: string): string {
       return String(str)
@@ -121,24 +211,101 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
       return '#7f8c8d';
     }
 
+    function closeAllDropdowns(except?: HTMLElement) {
+      dropdowns.forEach((dd) => {
+        if (dd !== except) {
+          dd.classList.remove('is-open');
+          dd.querySelector('.ms-trigger')?.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
+
+    function updateDropdownLabel(dd: HTMLElement) {
+      const key = dd.dataset.filter!;
+      const baseLabel = dd.dataset.label!;
+      const set = selectedFilters[key];
+      const trigger = dd.querySelector('.ms-trigger')!;
+      const textEl = dd.querySelector('.ms-trigger-text')!;
+
+      trigger.classList.toggle('has-value', set.size > 0);
+
+      if (set.size === 0) {
+        textEl.textContent = baseLabel;
+      } else if (set.size === 1) {
+        const [onlyVal] = Array.from(set);
+        textEl.textContent = key === 'cr' ? `ПО ${onlyVal}` : onlyVal;
+      } else {
+        textEl.textContent = `${baseLabel} (${set.size})`;
+      }
+    }
+
+    // Инициализация мультиселектов
+    dropdowns.forEach((dd) => {
+      const key = dd.dataset.filter!;
+      const trigger = dd.querySelector<HTMLButtonElement>('.ms-trigger')!;
+      const checkboxes = dd.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !dd.classList.contains('is-open');
+        closeAllDropdowns(dd);
+        dd.classList.toggle('is-open', willOpen);
+        trigger.setAttribute('aria-expanded', String(willOpen));
+      });
+
+      checkboxes.forEach((cb) => {
+        cb.addEventListener('change', () => {
+          if (cb.checked) {
+            selectedFilters[key].add(cb.value);
+          } else {
+            selectedFilters[key].delete(cb.value);
+          }
+          updateDropdownLabel(dd);
+          render();
+        });
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      const target = e.target as Node;
+      if (!dropdowns.some((dd) => dd.contains(target))) {
+        closeAllDropdowns();
+      }
+    });
+
     function render() {
       const q = searchInput.value.trim().toLowerCase();
-      const selectedType = typeFilter.value;
-      const selectedSource = sourceFilter.value;
       const sortMode = sortSelect.value;
 
-      typeFilter.classList.toggle('has-value', Boolean(selectedType));
-      sourceFilter.classList.toggle('has-value', Boolean(selectedSource));
-      resetBtn.classList.toggle('has-active', Boolean(q || selectedType || selectedSource));
+      const hasAnyFilter =
+        Boolean(q) || Object.values(selectedFilters).some((set) => set.size > 0);
+      resetBtn.classList.toggle('has-active', hasAnyFilter);
 
       const filtered = allMonsters.filter((m: any) => {
         const nameMatch =
           !q ||
           m.title.toLowerCase().includes(q) ||
           m.originalTitle.toLowerCase().includes(q);
-        const typeMatch = !selectedType || m.type.toLowerCase() === selectedType;
-        const sourceMatch = !selectedSource || m.source === selectedSource;
-        return nameMatch && typeMatch && sourceMatch;
+
+        const typeMatch =
+          selectedFilters.type.size === 0 || selectedFilters.type.has(m.type);
+        const sizeMatch =
+          selectedFilters.size.size === 0 || selectedFilters.size.has(m.size);
+        const crMatch =
+          selectedFilters.cr.size === 0 || selectedFilters.cr.has(String(m.cr));
+        const alignmentMatch =
+          selectedFilters.alignment.size === 0 || selectedFilters.alignment.has(m.alignment);
+        const sourceMatch =
+          selectedFilters.source.size === 0 || selectedFilters.source.has(m.source);
+
+        return (
+          nameMatch &&
+          typeMatch &&
+          sizeMatch &&
+          crMatch &&
+          alignmentMatch &&
+          sourceMatch
+        );
       });
 
       filtered.sort((a: any, b: any) => {
@@ -171,7 +338,7 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
           const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
           const safeSource = escapeHtml(m.source);
 
-          const metaLine = [m.alignment, m.size, m.type]
+          const metaLine = [m.alignment, m.size, m.typeDisplay]
             .filter(Boolean)
             .map(escapeHtml)
             .join(' • ');
@@ -205,21 +372,28 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
     }
 
     searchInput.addEventListener('input', render);
-    typeFilter.addEventListener('change', render);
-    sourceFilter.addEventListener('change', render);
     sortSelect.addEventListener('change', render);
 
     resetBtn.addEventListener('click', () => {
       searchInput.value = '';
-      typeFilter.value = '';
-      sourceFilter.value = '';
+      Object.values(selectedFilters).forEach((set) => set.clear());
+      dropdowns.forEach((dd) => {
+        dd.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((cb) => {
+          cb.checked = false;
+        });
+        updateDropdownLabel(dd);
+      });
+      closeAllDropdowns();
       render();
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
-        searchInput.value = '';
-        render();
+      if (e.key === 'Escape') {
+        closeAllDropdowns();
+        if (document.activeElement === searchInput && searchInput.value) {
+          searchInput.value = '';
+          render();
+        }
       }
     });
 
@@ -228,7 +402,7 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
 </BaseLayout>
 
 <style is:global>
-  /* === БАЗОВАЯ ГЕОМЕТРИЯ (1 в 1 с Расами и Чертами) === */
+  /* === БАЗОВАЯ ГЕОМЕТРИЯ === */
   .bestiary-wrapper {
     width: 100%;
     max-width: 100%;
@@ -244,7 +418,8 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
 
   .bestiary-search,
   .bestiary-select,
-  .bestiary-reset-btn {
+  .bestiary-reset-btn,
+  .ms-trigger {
     height: 32px;
     background: var(--bg-card);
     color: var(--text-main);
@@ -256,38 +431,133 @@ const allSources = [...new Set(monstersData.map((m) => m.source).filter(Boolean)
   }
 
   .bestiary-search {
-    flex: 2;
-    min-width: 200px;
+    flex: 2 1 200px;
+    min-width: 180px;
   }
   .bestiary-search::placeholder {
     color: var(--text-muted);
   }
 
   .bestiary-select {
-    flex: 1;
-    min-width: 135px;
+    flex: 0 1 165px;
+    min-width: 140px;
     cursor: pointer;
   }
 
   .bestiary-search:hover,
-  .bestiary-select:hover {
+  .bestiary-select:hover,
+  .ms-trigger:hover {
     border-color: var(--border-strong);
   }
 
   .bestiary-search:focus,
-  .bestiary-select:focus {
+  .bestiary-select:focus,
+  .ms-trigger:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 2px var(--accent-bg);
   }
 
-  .bestiary-select.has-value {
+  /* === МУЛЬТИСЕЛЕКТЫ === */
+  .ms-dropdown {
+    position: relative;
+    flex: 1 1 125px;
+    min-width: 115px;
+  }
+
+  .ms-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .ms-trigger-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ms-arrow {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+    transition: transform 0.14s ease;
+  }
+
+  .ms-dropdown.is-open .ms-arrow {
+    transform: rotate(180deg);
+  }
+
+  .ms-trigger.has-value {
     border-color: var(--accent-border);
     background: var(--accent-bg);
     color: var(--accent);
     font-weight: 500;
   }
 
+  .ms-trigger.has-value .ms-arrow {
+    color: var(--accent);
+  }
+
+  .ms-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 100%;
+    width: max-content;
+    max-width: 240px;
+    max-height: 260px;
+    overflow-y: auto;
+    z-index: 40;
+    padding: 4px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong, var(--border-color));
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ms-dropdown.is-open .ms-menu {
+    display: flex;
+  }
+
+  .ms-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.8rem;
+    color: var(--text-main);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .ms-option:hover {
+    background: var(--bg-card-hover, var(--bg-sidebar));
+  }
+
+  .ms-option input[type="checkbox"] {
+    accent-color: var(--accent);
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .ms-empty {
+    padding: 6px 8px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  /* === КНОПКА СБРОСА === */
   .bestiary-reset-btn {
     cursor: pointer;
     color: var(--text-muted);

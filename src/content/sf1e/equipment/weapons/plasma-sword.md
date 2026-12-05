@@ -53,4 +53,10 @@ models:
     special: "[Энергозависимое](/weapon-properties/powered)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-plasma-sword.webp" alt="" loading="lazy" />
+  <img src="/images/sf1e/weapons/yellow-star-plasma-sword.webp" alt="" loading="lazy" />
+  <figcaption>1) Плазменный меч, тактический<br>2) Плазменный меч, жёлтая звезда</figcaption>
+</figure>
+
 Генератор плазмы надёжно закреплён в рукояти этого меча. Керамический корпус, устойчивый к плазме, фокусирует луч с помощью локализованного энергетического поля либо в виде прямой линии, либо вдоль намагниченного тупого лезвия или проволокоподобных нитей. Когда меч выключен, плазменный луч исчезает.

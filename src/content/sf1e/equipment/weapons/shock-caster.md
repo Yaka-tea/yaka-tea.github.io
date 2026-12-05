@@ -48,4 +48,9 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (20 фт.), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 30%;">
+  <img src="/images/sf1e/weapons/aurora-shock-caster.webp" alt="" loading="lazy" />
+  <figcaption>Шоковый излучатель, аврора</figcaption>
+</figure>
+
 Шоковые излучатели выпускают разряд электрической энергии, который взрывается при ударе, создавая электрическую бурю, способную нанести урон и оглушить любого в радиусе её действия.

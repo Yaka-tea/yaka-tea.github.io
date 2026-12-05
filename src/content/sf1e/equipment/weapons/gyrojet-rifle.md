@@ -48,4 +48,10 @@ models:
     special: "[Аналоговое](/weapon-properties/analog)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-gyrojet-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Гироджет-винтовка, тактическая</figcaption>
+</figure>
+
+
 Длинноствольная модель гироджет-пистолета, гироджет-винтовка стреляет мини-ракетами с разрушительной силой.

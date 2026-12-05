@@ -48,4 +48,10 @@ models:
     special: "[Аналоговое](/weapon-properties/analog), [автоматическое](/weapon-properties/automatic)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 30%;">
+  <img src="/images/sf1e/weapons/light-machine-gun.webp" alt="" loading="lazy" />
+  <figcaption>Пулемёт, лёгкий</figcaption>
+</figure>
+
+
 Самые базовые и портативные пулемёты известны как отрядные из-за их популярности среди групп наёмников. Лёгкие, средние и тяжёлые пулемёты остаются надёжным тяжёлым оружием благодаря автоматическому огню и потенциалу урона.

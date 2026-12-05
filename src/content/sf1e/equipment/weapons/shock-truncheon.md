@@ -44,4 +44,9 @@ models:
     special: "[Энергозависимое](/weapon-properties/powered), [оглушающее](/weapon-properties/stun)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/static-shock-truncheon.webp" alt="" loading="lazy" />
+  <figcaption>Шоковая дубинка, статическая</figcaption>
+</figure>
+
 Эти поликарбонатные дубинки имеют боковую рукоятку и покрытую электродами ударную поверхность, которая испускает электрический заряд.

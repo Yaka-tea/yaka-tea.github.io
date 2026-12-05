@@ -13,7 +13,7 @@ models:
     critical: "—"
     bulk: "1"
     special: "[Аналоговое](/weapon-properties/analog)"
-  - name: "Длинный меч, металлокерамический"
+  - name: "Длинный меч, спечённый"
     level: 7
     price: 8420
     damage: "2к8 Руб"
@@ -63,5 +63,10 @@ models:
     bulk: "1"
     special: "[Аналоговое](/weapon-properties/analog)"
 ---
+
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/molecular-rift-longsword.webp" alt="" loading="lazy" />
+  <figcaption>Длинный меч, молекулярного разрыва</figcaption>
+</figure>
 
 Длинный меч — это прямой обоюдоострый клинок, который обычно выступает из рукояти. Современные длинные мечи изготавливаются из нержавеющей стали, углеродистой стали или, реже, из нестандартных материалов, таких как титан или бейнит.

@@ -68,4 +68,9 @@ models:
     special: "[Пробивающее](/weapon-properties/penetrating)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/aphelion-artillery-laser.webp" alt="" loading="lazy" />
+  <figcaption>Артиллерийский лазер, афелий</figcaption>
+</figure>
+
 Артиллерийские лазеры — это тяжёлое оружие, разработанное для эффективного поражения укреплённых целей, таких как транспортные средства и вражеские бункеры.

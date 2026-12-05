@@ -18,4 +18,8 @@ models:
     special: "[Аналоговое](/weapon-properties/analog), [автоматическое](/weapon-properties/automatic)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 30%;">
+  <img src="/images/sf1e/weapons/autotarget-rifle.webp" alt="" loading="lazy" />
+</figure>
+
 Автоматическая модель базовой винтовки, автоприцельная винтовка стреляет непрерывно, пока нажат спусковой крючок и в магазине есть новые патроны.

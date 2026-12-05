@@ -48,4 +48,9 @@ models:
     special: "[Автоматическое](/weapon-properties/automatic)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-x-gen-gun.webp" alt="" loading="lazy" />
+  <figcaption>X-gen пушка, тактическая</figcaption>
+</figure>
+
 X-gen пушки названы в честь своего внешнего генератора — блока питания, который обеспечивает автоматическую подачу оружия. Они широко распространены на укреплённых базах и в крупных вооружённых лагерях.

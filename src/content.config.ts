@@ -1,6 +1,8 @@
 import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
+// Значение характеристики: число, строка (например, "—") или null (для конструктов/нежити)
+const abilityScore = z.union([z.number(), z.string()]).nullable();
 
 // 1. ЗАКЛИНАНИЯ (уже готово)
 const spells = defineCollection({
@@ -121,12 +123,12 @@ const bestiary = defineCollection({
     ac: z.number().optional(),
     // 6 характеристик для красивой плашки (как на dnd.su)
     abilities: z.object({
-      str: z.union([z.number(), z.string()]),
-      dex: z.union([z.number(), z.string()]),
-      con: z.union([z.number(), z.string()]),
-      int: z.union([z.number(), z.string()]),
-      wis: z.union([z.number(), z.string()]),
-      cha: z.union([z.number(), z.string()]),
+      str: abilityScore,
+      dex: abilityScore,
+      con: abilityScore,
+      int: abilityScore,
+      wis: abilityScore,
+      cha: abilityScore,
     }).optional(),
     image: z.string().optional(),
     source: z.string().default('Бестиарий'),
@@ -272,15 +274,24 @@ const sfBestiary = defineCollection({
     alignment: z.string().optional(),
     size: z.string().optional(),
     type: z.string(),
+    subtype: z.string().optional(),
+    role: z.string().optional(), // "Боец", "Эксперт", "Заклинатель" (или combatant / expert / spellcaster)
     hp: z.number().optional(),  // ПЗ
     rp: z.number().optional(),  // ПР (Пункты Решимости)
     eac: z.number().optional(), // ЭКД
     kac: z.number().optional(), // ККД
+    abilities: z.object({
+      str: abilityScore,
+      dex: abilityScore,
+      con: abilityScore,
+      int: abilityScore,
+      wis: abilityScore,
+      cha: abilityScore,
+    }).optional(),
     image: z.string().optional(),
     source: z.string().default('Архив пришельцев'),
   }),
 });
-
 
 const sfWeapons = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/weapons" }),
@@ -515,7 +526,7 @@ const sfGlossary = defineCollection({
   }),
 });
 
-// Регистрируем все 9 коллекций в Astro
+// Регистрируем все коллекции в Astro
 export const collections = {
   // Pathfinder 1e
   spells,

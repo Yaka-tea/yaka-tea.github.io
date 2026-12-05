@@ -5,8 +5,8 @@ interface Props {
   caption?: string;
   align?: 'left' | 'right' | 'center' | 'full';
   size?: 'sm' | 'md' | 'lg' | 'full';
-  width?: string; // Ручной размер, если не хватило пресетов (например "220px")
-  plain?: boolean; // true = убрать рамку и фон (идеально для вырезанных PNG)
+  width?: string; // Любой размер вручную: "20%", "220px" и т.д.
+  plain?: boolean; // Убрать рамку и фон (для PNG без фона)
 }
 
 const {
@@ -19,7 +19,6 @@ const {
   plain = false,
 } = Astro.props;
 
-// Пресеты ширины в пикселях — выглядят стабильно на любом мониторе
 const sizeMap = {
   sm: '180px',
   md: '280px',
@@ -38,92 +37,3 @@ const finalAlt = alt ?? caption ?? '';
   <img src={src} alt={finalAlt} loading="lazy" decoding="async" />
   {caption && <figcaption>{caption}</figcaption>}
 </figure>
-
-<style>
-  .md-figure {
-    box-sizing: border-box;
-    width: var(--fig-width, 280px);
-    max-width: 100%;
-    margin: 0.75rem 0;
-    padding: 5px;
-    background: var(--bg-sidebar);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-sm);
-  }
-
-  /* Режим без рамки и подложки — для вырезанных PNG с прозрачным фоном */
-  .md-figure.is-plain {
-    padding: 0;
-    background: transparent;
-    border: none;
-    box-shadow: none;
-  }
-
-  .md-figure img {
-    display: block; /* Убирает лишний зазор 4px снизу, который браузер даёт строчным img */
-    width: 100%;
-    height: auto;
-    border-radius: calc(var(--radius-sm) - 1px);
-  }
-
-  .md-figure figcaption {
-    margin-top: 6px;
-    padding: 0 4px 2px 4px;
-    text-align: center;
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-size: 0.8rem;
-    line-height: 1.3;
-    color: var(--text-muted);
-    word-wrap: break-word;
-  }
-
-  /* Выравнивание и обтекание текстом (вплотную к краю колонки, без лишнего отступа снаружи) */
-  .md-figure.align-right {
-    float: right;
-    margin: 0.2rem 0 0.8rem 1.25rem;
-  }
-
-  .md-figure.align-left {
-    float: left;
-    margin: 0.2rem 1.25rem 0.8rem 0;
-  }
-
-  .md-figure.align-center {
-    display: block;
-    margin: 1rem auto;
-  }
-
-  .md-figure.align-full {
-    display: block;
-    width: 100%;
-    margin: 1rem 0;
-  }
-
-  /* Адаптация под тему Starfinder 1e */
-  :global(html[data-system="sf1e"]) .md-figure:not(.is-plain) {
-    background: var(--bg-card);
-    border-radius: var(--radius-md);
-    padding: 6px;
-  }
-
-  :global(html[data-system="sf1e"]) .md-figure img {
-    border-radius: var(--radius-sm);
-  }
-
-  :global(html[data-system="sf1e"]) .md-figure figcaption {
-    font-family: var(--font-sans);
-    font-style: normal;
-  }
-
-  /* На мобильных отключаем обтекание, но не растягиваем маленькие картинки на весь экран */
-  @media (max-width: 720px) {
-    .md-figure.align-left,
-    .md-figure.align-right {
-      float: none;
-      margin: 0.9rem auto;
-      max-width: 100%;
-    }
-  }
-</style>

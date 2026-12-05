@@ -48,4 +48,9 @@ models:
     special: "—"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/hailstorm-class-zero-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Нулевая винтовка, класс «Град»</figcaption>
+</figure>
+
 Нулевые винтовки имеют длинные громоздкие стволы и, как правило, сильно перевешивают вперёд. Тяжёлый резервуар над стволом хранит запас хладагента винтовки, составляя большую часть её громоздкости.

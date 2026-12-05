@@ -68,4 +68,9 @@ models:
     special: "—"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 30%;">
+  <img src="/images/sf1e/weapons/corona-laser-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Лазерная винтовка, корона</figcaption>
+</figure>
+
 Благодаря короткому квадратному стволу и внутреннему усилению, лазерная винтовка отличается прочностью и надёжностью.

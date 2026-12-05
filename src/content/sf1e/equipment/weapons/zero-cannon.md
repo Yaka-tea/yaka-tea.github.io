@@ -38,4 +38,9 @@ models:
     special: "[Линейное](/weapon-properties/line), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-zero-cannon.webp" alt="" loading="lazy" />
+  <figcaption>Нулевая пушка, тактическая</figcaption>
+</figure>
+
 Нулевые пушки проецируют замораживающую линию прямо из генератора, поражая любые цели на этой линии. Пара резервуаров в тяжёлом прикладе пушки содержит химические хладагенты, которые при смешивании в изолированном стволе вызывают бурную эндотермическую реакцию.

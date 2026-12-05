@@ -68,4 +68,9 @@ models:
     special: "[Пробивающее](/weapon-properties/penetrating)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 30%;">
+  <img src="/images/sf1e/weapons/heavy-reaction-cannon.webp" alt="" loading="lazy" />
+  <figcaption>Реактивная пушка, тяжёлая</figcaption>
+</figure>
+
 Древнее, но всё ещё популярное оружие весков, реактивная пушка использует современные материалы и технологии, чтобы направить отдачу от снаряда обратно в сам снаряд, делая её чрезвычайно разрушительным тяжёлым оружием.

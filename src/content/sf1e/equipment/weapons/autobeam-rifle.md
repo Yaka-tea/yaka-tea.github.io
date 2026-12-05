@@ -38,4 +38,10 @@ models:
     special: "[Автоматическое](/weapon-properties/automatic)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-autobeam-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Автолучевая винтовка, тактическая</figcaption>
+</figure>
+
+
 Автолучевые винтовки могут стрелять в автоматическом режиме, распыляя лазерный конус из ствола.

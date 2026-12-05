@@ -58,4 +58,9 @@ models:
     special: "[Аналоговое](/weapon-properties/analog), [веерное](/weapon-properties/blast), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 20%;">
+  <img src="/images/sf1e/weapons/ifrit-class-flamethrower.webp" alt="" loading="lazy" />
+  <figcaption>Огнемёт, класс «Ифрит»</figcaption>
+</figure>
+
 Эти портативные огнемёты имеют тяжёлую, похожую на винтовку конструкцию с увеличенным топливным баком, встроенным в приклад оружия.

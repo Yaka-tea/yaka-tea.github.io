@@ -38,4 +38,9 @@ models:
     special: "[Автоматическое](/weapon-properties/automatic)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/elite-autobeam-artillery.webp" alt="" loading="lazy" />
+  <figcaption>Автолучевая артиллерия, элитная</figcaption>
+</figure>
+
 Хотя автолучевой артиллерии не хватает пробивной силы артиллерийского лазера, она обеспечивает непрерывный лазерный огонь. В ней используется вращающийся массив линз, чтобы интенсивное тепло от непрерывного огня не расплавило корпус оружия.

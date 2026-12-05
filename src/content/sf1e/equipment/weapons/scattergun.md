@@ -58,4 +58,9 @@ models:
     special: "[Аналоговое](/weapon-properties/analog), [веерное](/weapon-properties/blast)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/snub-scattergun.webp" alt="" loading="lazy" />
+  <figcaption>Дробовик, короткоствольный</figcaption>
+</figure>
+
 Дробовик выстреливает из ствола веером осколочных зарядов, нанося урон всем целям в радиусе действия. Укороченный ствол короткоствольного дробовика облегчает его скрытое ношение. Картечные, ударные и вихревые дробовики разработаны для нанесения повышенного урона.

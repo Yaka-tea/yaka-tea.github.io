@@ -48,4 +48,10 @@ models:
     special: "[Оглушающее](/weapon-properties/stun)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/static-arc-rifle.webp" alt="" loading="lazy" />
+  <figcaption>Дуговая винтовка, статическая</figcaption>
+</figure>
+
+
 Дуговые винтовки стреляют смертоносными электрическими разрядами и имеют большую дальность, чем дуговые пистолеты. Как и дуговые пистолеты, дуговые винтовки могут оглушать цели, которые не были убиты электрическим уроном сразу.

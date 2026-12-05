@@ -58,4 +58,10 @@ models:
     special: "[Аналоговое](/weapon-properties/analog), [снайперское](/weapon-properties/sniper) (1000 фт.), [громоздкое](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/tactical-shirren-eye-rifle.webp" alt="" loading="lazy" />
+  <img src="/images/sf1e/weapons/warpshot-shirren-eye-rifle.webp" alt="" loading="lazy" />
+  <figcaption>1) Винтовка «Глаз ширрена», тактическая<br>2) Винтовка «Глаз ширрена», варп-выстрел</figcaption>
+</figure>
+
 Винтовки «Глаз ширрена» названы так из-за своих сложных прицелов, которые напоминают глаза инсектоидной расы, но редко производятся компаниями ширренов. Винтовки «Глаз ширрена» чрезвычайно точны и пользуются популярностью у снайперов и метких стрелков.

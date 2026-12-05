@@ -48,4 +48,10 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (10 фт.), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/yellow-star-plasma-cannon.webp" alt="" loading="lazy" />
+  <figcaption>Плазменная пушка, жёлтая звезда</figcaption>
+</figure>
+
+
 Плазменные пушки стреляют большими разрывными сгустками ионизированной плазмы. Они сложны в использовании и имеют относительно небольшую дальность для тяжёлого оружия, но их попадание производит разрушительный эффект.

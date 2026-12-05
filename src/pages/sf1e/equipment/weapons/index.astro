@@ -21,6 +21,8 @@ const GROUP_ORDER = [
 const weaponsData = rawWeapons.flatMap((w) =>
   w.data.models.map((m) => ({
     parentId: w.id,
+    parentTitle: w.data.title,
+    originalTitle: w.data.originalTitle || '',
     group: w.data.group,
     hands: w.data.hands || '',
     category: w.data.category || '',
@@ -121,13 +123,17 @@ const allSources = [...new Set(weaponsData.map((w) => w.source).filter(Boolean))
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
     function formatSpecial(str: unknown): string {
       const val = str ? String(str) : '—';
       return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
     }
 
     function render() {
-      const q = searchInput.value.trim().toLowerCase();
+      const q = normalizeText(searchInput.value.trim());
       const selGroup = groupFilter.value;
       const selCat = catFilter.value;
       const selSource = sourceFilter.value;
@@ -151,14 +157,14 @@ const allSources = [...new Set(weaponsData.map((w) => w.source).filter(Boolean))
       const filtered = allWeapons.filter((w: any) => {
         const matchSearch =
           !q ||
-          String(w.name ?? '').toLowerCase().includes(q) ||
-          String(w.originalName ?? '').toLowerCase().includes(q) ||
-          String(w.parentTitle ?? '').toLowerCase().includes(q) ||
-          String(w.originalTitle ?? '').toLowerCase().includes(q) ||
-          String(w.damage ?? '').toLowerCase().includes(q) ||
-          String(w.special ?? '').toLowerCase().includes(q) ||
-          String(w.critical ?? '').toLowerCase().includes(q) ||
-          String(w.category ?? '').toLowerCase().includes(q);
+          normalizeText(w.name).includes(q) ||
+          normalizeText(w.originalName).includes(q) ||
+          normalizeText(w.parentTitle).includes(q) ||
+          normalizeText(w.originalTitle).includes(q) ||
+          normalizeText(w.damage).includes(q) ||
+          normalizeText(w.special).includes(q) ||
+          normalizeText(w.critical).includes(q) ||
+          normalizeText(w.category).includes(q);
         const matchGroup = !selGroup || w.group === selGroup;
         const matchCat = !selCat || w.category === selCat;
         const matchSource = !selSource || w.source === selSource;

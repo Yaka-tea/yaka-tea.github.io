@@ -48,4 +48,9 @@ models:
     special: "[Усиление](/weapon-properties/boost) 1к10"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 15%;">
+  <img src="/images/sf1e/weapons/thunderstrike-sonic-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Звуковой пистолет, громовой удар</figcaption>
+</figure>
+
 Звуковые пистолеты имеют короткий ствол, увенчанный вогнутой резонирующей камерой, которая усиливает и направляет звуковой удар. Они используют звук высокой интенсивности для расшатывания молекул.

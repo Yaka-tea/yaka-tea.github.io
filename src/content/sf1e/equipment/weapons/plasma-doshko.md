@@ -44,4 +44,9 @@ models:
     special: "[Энергозависимое](/weapon-properties/powered)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/red-star-plasma-doshko.webp" alt="" loading="lazy" />
+  <figcaption>Плазменное дошко, красная звезда</figcaption>
+</figure>
+
 Плазменные версии этого традиционного оружия весков используют те же популярные правила наименования, что и другое плазменное оружие.

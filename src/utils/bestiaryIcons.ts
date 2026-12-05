@@ -157,3 +157,41 @@ export function getMonsterTypeName(type?: string): string {
 
   return type;
 }
+
+// =====================================================
+// STARFINDER 1e (роли существ)
+// =====================================================
+
+export type SfMonsterRole = 'combatant' | 'expert' | 'spellcaster';
+
+const SF_BASE_PATH = '/icons/bestiary/sf1e';
+
+export const SF_ROLE_LABELS: Record<SfMonsterRole, string> = {
+  combatant:
+    'Боец — лучше всего подходит для физического боя (в ближнем бою, на дистанции или и там, и там).',
+  expert:
+    'Эксперт — наиболее эффективен в использовании различных навыков.',
+  spellcaster:
+    'Заклинатель — в первую очередь полагается на заклинания или псевдозаклинания.',
+};
+
+const SF_ROLE_ALIASES: Record<string, SfMonsterRole> = {
+  combatant: 'combatant',
+  боец: 'combatant',
+  expert: 'expert',
+  эксперт: 'expert',
+  spellcaster: 'spellcaster',
+  заклинатель: 'spellcaster',
+};
+
+export function getSfMonsterRoleIcon(role?: string): BestiaryIcon | null {
+  if (!role) return null;
+
+  const key = SF_ROLE_ALIASES[role.trim().toLowerCase()];
+  if (!key) return null;
+
+  return {
+    src: `${SF_BASE_PATH}/${key}${EXT}`,
+    label: SF_ROLE_LABELS[key],
+  };
+}

@@ -17,4 +17,9 @@ models:
     special: "[Энергозависимое](/weapon-properties/powered)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 25%;">
+  <img src="/images/sf1e/weapons/fangblade.webp" alt="" loading="lazy" />
+  <figcaption>Клыкастый клинок</figcaption>
+</figure>
+
 Более дешёвый и менее элегантный, чем дуэльный меч-потрошитель, клыкастый клинок больше похож на промышленную бензопилу с зубчатой цепью с приводом от мотора, обёрнутой вокруг его клинка.

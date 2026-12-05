@@ -561,6 +561,7 @@ a.topbar-section:hover {
 
 /* === ТИПОГРАФИКА ОПИСАНИЙ === */
 .description {
+  display: flow-root; /* Защита от «протекания» float за границы блока */
   font-size: 0.98rem; /* ~16.65px вместо 15.04px (+1.6px к читаемости) */
   line-height: 1.62;
   color: var(--text-main);
@@ -608,6 +609,14 @@ a.topbar-section:hover {
   );
 }
 
+/* Крупные элементы всегда начинаются ниже обтекаемых картинок */
+.description h2,
+.description hr,
+.description table,
+.description .table-wrap {
+  clear: both;
+}
+
 .description h3 {
   font-size: 1.08rem; /* ~18.35px — чтобы h3 не сливался с абзацем */
 }
@@ -635,6 +644,88 @@ a.topbar-section:hover {
 .description a:not([href^="/conditions/"]):not([href^="/bonuses/"]):not([href^="/abilities/"]):not([href^="/weapon-properties/"]):hover {
   color: var(--accent-hover);
   text-decoration-color: var(--accent-hover);
+}
+
+/* === УНИВЕРСАЛЬНЫЕ КАРТИНКИ В ТЕКСТЕ (.md-figure) === */
+.md-figure {
+  box-sizing: border-box;
+  width: var(--fig-width, 280px);
+  max-width: 100%;
+  margin: 0.75rem 0;
+  padding: 5px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Без рамки и подложки — для вырезанных PNG с прозрачным фоном */
+.md-figure.is-plain {
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.md-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: calc(var(--radius-sm) - 1px);
+}
+
+.md-figure figcaption {
+  margin-top: 6px;
+  padding: 0 4px 2px 4px;
+  text-align: center;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+  word-wrap: break-word;
+}
+
+.md-figure figcaption:empty {
+  display: none;
+}
+
+/* Выравнивание и обтекание текстом */
+.md-figure.align-right {
+  float: right;
+  margin: 0.2rem 0 0.8rem 1.25rem;
+}
+
+.md-figure.align-left {
+  float: left;
+  margin: 0.2rem 1.25rem 0.8rem 0;
+}
+
+.md-figure.align-center {
+  display: block;
+  margin: 1rem auto;
+}
+
+.md-figure.align-full {
+  display: block;
+  width: 100%;
+  margin: 1rem 0;
+}
+
+@media (max-width: 720px) {
+  .md-figure,
+  .md-figure.align-left,
+  .md-figure.align-right,
+  .md-figure.align-center {
+    float: none;
+    width: min(100%, 360px) !important;
+    margin: 0.9rem auto;
+  }
+
+  .md-figure.align-full {
+    width: 100% !important;
+    margin: 0.9rem 0;
+  }
 }
 
 /* === ДАЙС-РОЛЛЕР В ТЕКСТЕ === */
@@ -1058,6 +1149,22 @@ html[data-system="sf1e"] .description h2 {
 html[data-system="sf1e"] .description h2::after {
   background: linear-gradient(90deg, var(--accent) 0%, var(--border-strong) 40%, transparent 100%);
   height: 2px;
+}
+
+/* Адаптация универсальных картинок (.md-figure) под тему Starfinder 1e */
+html[data-system="sf1e"] .md-figure:not(.is-plain) {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  padding: 6px;
+}
+
+html[data-system="sf1e"] .md-figure img {
+  border-radius: var(--radius-sm);
+}
+
+html[data-system="sf1e"] .md-figure figcaption {
+  font-family: var(--font-sans);
+  font-style: normal;
 }
 
 html[data-system="sf1e"] input[type="text"],

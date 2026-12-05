@@ -48,4 +48,10 @@ models:
     special: "[Линейное](/weapon-properties/line), [неудобное](/weapon-properties/unwieldy)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 20%;">
+  <img src="/images/sf1e/weapons/red-star-plasma-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Плазменный пистолет, красная звезда</figcaption>
+</figure>
+
+
 Плазменные пистолеты выстреливают линией ионизированной плазмы на относительно небольшое расстояние. Плазма может продолжать гореть после контакта.

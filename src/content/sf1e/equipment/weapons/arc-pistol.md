@@ -38,4 +38,10 @@ models:
     special: "[Оглушающее](/weapon-properties/stun)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 20%;">
+  <img src="/images/sf1e/weapons/static-arc-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Дуговой пистолет, статический</figcaption>
+</figure>
+
+
 Дуговые пистолеты стреляют смертоносными, оглушающими электрическими разрядами по удалённым целям. Они оснащены двузубым излучателем, направляющим электрический разряд, и громоздкой камерой, вмещающей конденсатор.

@@ -68,4 +68,9 @@ models:
     special: "—"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 20%;">
+  <img src="/images/sf1e/weapons/azimuth-laser-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Лазерный пистолет, азимут</figcaption>
+</figure>
+
 Лазерный пистолет, возможно, является самым распространённым лёгким стрелковым оружием, используемым исследователями, охранниками, наёмниками и торговцами. Лазерные пистолеты легки и надёжны, но при этом наносят приличный урон.

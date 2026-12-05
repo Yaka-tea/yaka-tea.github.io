@@ -48,4 +48,9 @@ models:
     special: "—"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 20%;">
+  <img src="/images/sf1e/weapons/frostbite-class-zero-pistol.webp" alt="" loading="lazy" />
+  <figcaption>Нулевой пистолет, класс «Обморожение»</figcaption>
+</figure>
+
 Нулевые пистолеты имеют утяжелённую рукоятку для балансировки их необычно тяжёлых стволов. Цилиндрический баллон над стволом содержит и направляет хладагенты.
