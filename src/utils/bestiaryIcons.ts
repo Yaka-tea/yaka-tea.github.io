@@ -39,6 +39,7 @@ export type MonsterClimate =
 
 const BASE_PATH = '/icons/bestiary';
 const EXT = '.png'; // Поменяй на '.webp' или '.svg', если у тебя другой формат
+const DEFAULT_TYPE_COLOR = '#7f8c8d';
 
 export const TYPE_LABELS: Record<MonsterType, string> = {
   aberration: 'Тип: Аберрация',
@@ -53,7 +54,7 @@ export const TYPE_LABELS: Record<MonsterType, string> = {
   outsider: 'Тип: Потусторонний',
   plant: 'Тип: Растение',
   undead: 'Тип: Нежить',
-  vermin: 'Тип: Насекомое',
+  vermin: 'Тип: Паразит',
 };
 
 export const TYPE_NAMES: Record<MonsterType, string> = {
@@ -69,7 +70,23 @@ export const TYPE_NAMES: Record<MonsterType, string> = {
   outsider: 'Потусторонний',
   plant: 'Растение',
   undead: 'Нежить',
-  vermin: 'Насекомое',
+  vermin: 'Паразит',
+};
+
+export const TYPE_COLORS: Record<MonsterType, string> = {
+  aberration: '#813f9b',
+  animal: '#dd5800',
+  construct: '#7e97cb',
+  dragon: '#ff0000',
+  fey: '#f855dd',
+  humanoid: '#f5d79c',
+  'magical-beast': '#00aeff',
+  'monstrous-humanoid': '#3700ff',
+  ooze: '#6ee400',
+  outsider: '#856e3d',
+  plant: '#009507',
+  undead: '#529a94',
+  vermin: '#ba0057',
 };
 
 export const TERRAIN_LABELS: Record<MonsterTerrain, string> = {
@@ -158,6 +175,17 @@ export function getMonsterTypeName(type?: string): string {
   return type;
 }
 
+export function getMonsterTypeColor(type?: string): string {
+  if (!type) return DEFAULT_TYPE_COLOR;
+
+  const normalized = type.trim().toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(TYPE_COLORS, normalized)) {
+    return TYPE_COLORS[normalized as MonsterType];
+  }
+
+  return DEFAULT_TYPE_COLOR;
+}
+
 // =====================================================
 // STARFINDER 1e (роли существ)
 // =====================================================
@@ -194,4 +222,30 @@ export function getSfMonsterRoleIcon(role?: string): BestiaryIcon | null {
     src: `${SF_BASE_PATH}/${key}${EXT}`,
     label: SF_ROLE_LABELS[key],
   };
+}
+
+const SF_TYPES_BASE_PATH = '/icons/bestiary/sf1e/types';
+
+// Обратный словарь: русское название -> ключ файла
+const TYPE_NAME_TO_KEY: Record<string, MonsterType> = Object.fromEntries(
+  (Object.entries(TYPE_NAMES) as [MonsterType, string][]).map(([key, name]) => [
+    name.toLowerCase(),
+    key,
+  ])
+) as Record<string, MonsterType>;
+
+export function getSfMonsterTypeIcon(type?: string): string | null {
+  if (!type) return null;
+  const normalized = type.trim().toLowerCase();
+
+  if (Object.prototype.hasOwnProperty.call(TYPE_NAMES, normalized)) {
+    return `${SF_TYPES_BASE_PATH}/${normalized}.svg`;
+  }
+
+  const keyFromRu = TYPE_NAME_TO_KEY[normalized];
+  if (keyFromRu) {
+    return `${SF_TYPES_BASE_PATH}/${keyFromRu}.svg`;
+  }
+
+  return null;
 }

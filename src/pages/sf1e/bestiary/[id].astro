@@ -1,7 +1,12 @@
 ---
 import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { getMonsterTypeName, getSfMonsterRoleIcon } from '../../../utils/bestiaryIcons';
+import {
+  getMonsterTypeName,
+  getMonsterTypeColor,
+  getSfMonsterRoleIcon,
+  getSfMonsterTypeIcon,
+} from '../../../utils/bestiaryIcons';
 
 export async function getStaticPaths() {
   const monsters = await getCollection('sfBestiary');
@@ -17,6 +22,8 @@ const roleIcon = getSfMonsterRoleIcon(data.role);
 const { Content } = await render(monster);
 
 const typeName = getMonsterTypeName(data.type);
+const typeColor = getMonsterTypeColor(data.type);
+const typeIcon = getSfMonsterTypeIcon(data.type);
 
 const subtype = data.subtype?.trim();
 const typeDisplay = typeName && subtype ? `${typeName} (${subtype})` : typeName || subtype;
@@ -68,7 +75,10 @@ const abilityList = data.abilities
 
 <BaseLayout title={data.title} system="sf1e" section="Бестиарий">
   <div class="detail-page">
-    <article class="detail-card">
+    <article
+      class="detail-card monster-detail-card"
+      style={`--monster-accent: ${typeColor};`}
+    >
       <header
         class:list={[
           'monster-detail-header',
@@ -137,7 +147,20 @@ const abilityList = data.abilities
               )
             )}
 
-              {typeDisplay && <span class="meta-pill meta-pill--type">{typeDisplay}</span>}          </div>
+                    {typeDisplay && (
+            <span class="meta-pill meta-pill--type">
+              {typeIcon && (
+                <span
+                  class="monster-type-icon"
+                  style={`--type-icon: url('${typeIcon}');`}
+                  aria-hidden="true"
+                />
+              )}
+              <span>{typeDisplay}</span>
+            </span>
+          )}
+
+          </div>
         </div>
 
         {abilityList && (
@@ -159,8 +182,8 @@ const abilityList = data.abilities
               alt={roleIcon.label}
               title={roleIcon.label}
               class="sf-role-medallion"
-              width="128"
-              height="128"
+              width="64"
+              height="64"
             />
           </div>
         )}
@@ -200,8 +223,16 @@ const abilityList = data.abilities
 </BaseLayout>
 
 <style>
+  /* Верхняя акцентная полоска карточки в цвет типа существа */
+  :global(html[data-system="sf1e"]) .detail-card.monster-detail-card {
+    border-top-color: var(--monster-accent, var(--accent));
+  }
+
   /* === ШАПКА === */
   .monster-detail-header {
+    --role-size: 64px;
+    --role-offset: 36px; /* (≈136px высота аватара - 64px иконка) / 2 */
+    position: relative;
     display: grid;
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -222,17 +253,19 @@ const abilityList = data.abilities
   }
 
   .monster-detail-header.has-role {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr;
     grid-template-areas:
-      "meta role"
-      "abilities role";
+      "meta"
+      "abilities";
+    padding-right: calc(var(--role-size) + var(--role-offset) + 16px);
   }
 
   .monster-detail-header.has-avatar.has-role {
-    grid-template-columns: 136px 1fr auto;
+    grid-template-columns: 136px 1fr;
     grid-template-areas:
-      "avatar meta role"
-      "avatar abilities role";
+      "avatar meta"
+      "avatar abilities";
+    padding-right: calc(var(--role-size) + var(--role-offset) + 16px);
   }
 
   .monster-detail-avatar {
@@ -246,6 +279,7 @@ const abilityList = data.abilities
     background: var(--bg-main);
     box-shadow: var(--shadow-sm);
     display: block;
+    align-self: start;
   }
 
   .monster-detail-meta {
@@ -309,9 +343,10 @@ const abilityList = data.abilities
   }
 
   .meta-pill--type {
+    gap: 5px;
     color: var(--text-main);
     font-weight: 600;
-    border-left: 3px solid var(--accent);
+    border-left: 3px solid var(--monster-accent, var(--accent));
   }
 
   /* Тултип размера */
@@ -329,9 +364,9 @@ const abilityList = data.abilities
   .meta-pill--interactive:hover,
   .size-tooltip-wrap.is-open .meta-pill--interactive {
     border-style: solid;
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-bg, var(--bg-sidebar));
+    border-color: var(--monster-accent, var(--accent));
+    color: var(--monster-accent, var(--accent));
+    background: var(--bg-sidebar);
   }
 
   .size-popover {
@@ -428,25 +463,27 @@ const abilityList = data.abilities
     font-variant-numeric: tabular-nums;
   }
 
-  /* Иконка роли SF1e */
+  /* Иконка роли SF1e — равные отступы сверху и справа, по центру высоты аватара */
   .monster-role-slot {
-    grid-area: role;
+    position: absolute;
+    top: var(--role-offset);
+    right: var(--role-offset);
     display: flex;
     align-items: center;
     justify-content: center;
-    align-self: stretch;
-    padding: 0 4px;
     flex-shrink: 0;
+    pointer-events: none;
   }
 
   .sf-role-medallion {
-    width: 128px;
-    height: 128px;
+    width: var(--role-size);
+    height: var(--role-size);
     object-fit: contain;
     display: block;
     filter: drop-shadow(0 2px 6px rgba(17, 30, 51, 0.2));
     transition: transform 0.15s ease;
     cursor: help;
+    pointer-events: auto;
   }
 
   .sf-role-medallion:hover {
@@ -457,7 +494,7 @@ const abilityList = data.abilities
     font-size: 0.82rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    color: var(--accent);
+    color: var(--monster-accent, var(--accent));
     border-bottom: 1px solid var(--border-color);
     padding-bottom: 4px;
     margin: 1.25rem 0 0.6rem 0;
@@ -465,6 +502,11 @@ const abilityList = data.abilities
 
   /* === АДАПТИВ === */
   @media (max-width: 640px) {
+    .monster-detail-header {
+      --role-size: 48px;
+      --role-offset: 20px; /* (88px аватар - 48px иконка) / 2 */
+    }
+
     .monster-detail-header.has-avatar {
       grid-template-columns: 88px 1fr;
       grid-template-areas:
@@ -474,32 +516,29 @@ const abilityList = data.abilities
     }
 
     .monster-detail-header.has-role {
-      grid-template-columns: 1fr auto;
+      grid-template-columns: 1fr;
       grid-template-areas:
-        "meta role"
-        "abilities abilities";
+        "meta"
+        "abilities";
     }
 
     .monster-detail-header.has-avatar.has-role {
-      grid-template-columns: 88px 1fr auto;
+      grid-template-columns: 88px 1fr;
       grid-template-areas:
-        "avatar meta role"
-        "abilities abilities abilities";
+        "avatar meta"
+        "abilities abilities";
       gap: 0.75rem;
     }
 
     .monster-detail-avatar {
-      height: auto;
+      width: 88px;
+      height: 88px;
       aspect-ratio: 1 / 1;
+      align-self: start;
     }
 
     h1 {
       font-size: 1.25rem;
-    }
-
-    .sf-role-medallion {
-      width: 72px;
-      height: 72px;
     }
 
     .abilities-grid {

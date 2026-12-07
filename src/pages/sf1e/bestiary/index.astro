@@ -1,7 +1,11 @@
 ---
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
-import { getMonsterTypeName } from '../../../utils/bestiaryIcons';
+import {
+  getMonsterTypeName,
+  getMonsterTypeColor,
+  getSfMonsterTypeIcon,
+} from '../../../utils/bestiaryIcons';
 
 const rawMonsters = await getCollection('sfBestiary');
 
@@ -19,10 +23,8 @@ const monstersData = rawMonsters.map((m) => {
     size: m.data.size || '',
     type: baseType,
     typeDisplay,
-    hp: m.data.hp ?? null,
-    rp: m.data.rp ?? null,
-    eac: m.data.eac ?? null,
-    kac: m.data.kac ?? null,
+    typeIcon: getSfMonsterTypeIcon(m.data.type) || '',
+    color: getMonsterTypeColor(m.data.type),
     image: m.data.image || '',
     source: m.data.source || '',
   };
@@ -148,13 +150,26 @@ const multiFilters = [
       </button>
     </div>
 
-    <div class="bestiary-counter" id="bestiary-counter"></div>
-    <div class="bestiary-grid" id="bestiary-grid"></div>
+    <div class="bestiary-toolbar">
+      <div class="bestiary-view-switch" role="tablist" aria-label="Вид отображения">
+        <button type="button" data-view="compact" class="active" role="tab" aria-selected="true">
+          Список
+        </button>
+        <button type="button" data-view="cards" role="tab" aria-selected="false">
+          Карточки
+        </button>
+      </div>
+      <div class="bestiary-counter" id="bestiary-counter"></div>
+    </div>
+
+    <div class="bestiary-grid view-compact" id="bestiary-grid"></div>
   </div>
 
   <script type="application/json" id="bestiary-data" set:html={JSON.stringify(monstersData)} />
 
   <script>
+    const VIEW_STORAGE_KEY = 'sf1e_bestiary_view_v1';
+
     const dataEl = document.getElementById('bestiary-data');
     const allMonsters = dataEl ? JSON.parse(dataEl.textContent || '[]') : [];
 
@@ -164,6 +179,38 @@ const multiFilters = [
     const sortSelect = document.getElementById('bestiary-sort') as HTMLSelectElement;
     const resetBtn = document.getElementById('reset-filters')!;
     const dropdowns = Array.from(document.querySelectorAll<HTMLElement>('.ms-dropdown'));
+    const viewButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.bestiary-view-switch button')
+    );
+
+    let viewMode: 'compact' | 'cards' = 'compact';
+    try {
+      const saved = localStorage.getItem(VIEW_STORAGE_KEY);
+      if (saved === 'compact' || saved === 'cards') viewMode = saved;
+    } catch {}
+
+    function syncViewButtons() {
+      viewButtons.forEach((btn) => {
+        const isActive = btn.dataset.view === viewMode;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-selected', String(isActive));
+      });
+      grid.classList.toggle('view-compact', viewMode === 'compact');
+      grid.classList.toggle('view-cards', viewMode === 'cards');
+    }
+
+    viewButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.view === 'cards' ? 'cards' : 'compact';
+        if (next === viewMode) return;
+        viewMode = next;
+        try {
+          localStorage.setItem(VIEW_STORAGE_KEY, viewMode);
+        } catch {}
+        syncViewButtons();
+        render();
+      });
+    });
 
     // Состояние выбранных значений по каждому фильтру
     const selectedFilters: Record<string, Set<string>> = {
@@ -192,23 +239,6 @@ const multiFilters = [
       }
       const num = Number(str);
       return isNaN(num) ? -1 : num;
-    }
-
-    function getTypeColor(typeStr: string): string {
-      if (!typeStr) return '#7f8c8d';
-      const t = typeStr.toLowerCase();
-      if (t.includes('нежить')) return '#8e44ad';
-      if (t.includes('конструкт')) return '#607d8b';
-      if (t.includes('гуманоид')) return '#2980b9';
-      if (t.includes('монстр') || t.includes('чудовище')) return '#c0392b';
-      if (t.includes('аберрац')) return '#9b59b6';
-      if (t.includes('зверь') || t.includes('животн')) return '#d35400';
-      if (t.includes('растен')) return '#27ae60';
-      if (t.includes('слизь')) return '#16a085';
-      if (t.includes('потусторон') || t.includes('демон') || t.includes('дьявол')) return '#e84393';
-      if (t.includes('дракон')) return '#e67e22';
-      if (t.includes('фея')) return '#00cec9';
-      return '#7f8c8d';
     }
 
     function closeAllDropdowns(except?: HTMLElement) {
@@ -273,6 +303,57 @@ const multiFilters = [
       }
     });
 
+    function renderCompactTile(m: any): string {
+      const accentColor = escapeHtml(m.color || '#7f8c8d');
+      const safeTitle = escapeHtml(m.title);
+      const safeOrig = escapeHtml(m.originalTitle);
+      const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+      const safeType = escapeHtml(m.typeDisplay || m.type);
+
+      const iconHtml = m.typeIcon
+        ? `<span class="monster-type-icon" style="--type-icon: url('${escapeHtml(m.typeIcon)}');" title="Вид: ${safeType}" aria-hidden="true"></span>`
+        : '';
+
+      return `
+        <a href="/sf1e/bestiary/${encodeURIComponent(m.id)}" class="monster-tile" style="--monster-accent: ${accentColor};">
+          ${iconHtml}
+          <span class="monster-tile-name" title="${tooltip}">${safeTitle}</span>
+          <span class="monster-tile-cr" title="Показатель опасности">ПО ${escapeHtml(String(m.cr))}</span>
+        </a>
+      `;
+    }
+
+    function renderCard(m: any): string {
+      const accentColor = escapeHtml(m.color || '#7f8c8d');
+      const safeTitle = escapeHtml(m.title);
+      const safeOrig = escapeHtml(m.originalTitle);
+      const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+      const safeSource = escapeHtml(m.source);
+
+      const metaLine = [m.alignment, m.size, m.typeDisplay]
+        .filter(Boolean)
+        .map(escapeHtml)
+        .join(' • ');
+
+      const imageHtml = m.image
+        ? `<div class="monster-image"><img src="${escapeHtml(m.image)}" alt="${safeTitle}" loading="lazy" /></div>`
+        : `<div class="monster-image placeholder"><span>Нет фото</span></div>`;
+
+      return `
+        <a href="/sf1e/bestiary/${encodeURIComponent(m.id)}" class="monster-card" style="--monster-accent: ${accentColor};">
+          ${imageHtml}
+          <div class="monster-info">
+            <div class="monster-header">
+              <span class="monster-name" title="${tooltip}">${safeTitle}</span>
+              <span class="cr-badge" title="Показатель опасности">ПО ${escapeHtml(String(m.cr))}</span>
+            </div>
+            ${metaLine ? `<span class="monster-type" title="${metaLine}">${metaLine}</span>` : ''}
+            ${safeSource ? `<span class="monster-source" title="${safeSource}">${safeSource}</span>` : ''}
+          </div>
+        </a>
+      `;
+    }
+
     function render() {
       const q = searchInput.value.trim().toLowerCase();
       const sortMode = sortSelect.value;
@@ -331,43 +412,7 @@ const multiFilters = [
       }
 
       grid.innerHTML = filtered
-        .map((m: any) => {
-          const accentColor = getTypeColor(m.type);
-          const safeTitle = escapeHtml(m.title);
-          const safeOrig = escapeHtml(m.originalTitle);
-          const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
-          const safeSource = escapeHtml(m.source);
-
-          const metaLine = [m.alignment, m.size, m.typeDisplay]
-            .filter(Boolean)
-            .map(escapeHtml)
-            .join(' • ');
-
-          const stats: string[] = [];
-          if (m.hp !== null) stats.push(`<span class="m-stat stat-hp">ПЗ ${escapeHtml(String(m.hp))}</span>`);
-          if (m.rp !== null) stats.push(`<span class="m-stat stat-rp">ПР ${escapeHtml(String(m.rp))}</span>`);
-          if (m.eac !== null) stats.push(`<span class="m-stat stat-ac">ЭКД ${escapeHtml(String(m.eac))}</span>`);
-          if (m.kac !== null) stats.push(`<span class="m-stat stat-ac">ККД ${escapeHtml(String(m.kac))}</span>`);
-
-          const imageHtml = m.image
-            ? `<div class="monster-image"><img src="${escapeHtml(m.image)}" alt="${safeTitle}" loading="lazy" /></div>`
-            : `<div class="monster-image placeholder"><span>Нет фото</span></div>`;
-
-          return `
-            <a href="/sf1e/bestiary/${encodeURIComponent(m.id)}" class="monster-card" style="--monster-accent: ${accentColor};">
-              ${imageHtml}
-              <div class="monster-info">
-                <div class="monster-header">
-                  <span class="monster-name" title="${tooltip}">${safeTitle}</span>
-                  <span class="cr-badge" title="Показатель опасности">ПО ${escapeHtml(String(m.cr))}</span>
-                </div>
-                ${metaLine ? `<span class="monster-type" title="${metaLine}">${metaLine}</span>` : ''}
-                ${safeSource ? `<span class="monster-source" title="${safeSource}">${safeSource}</span>` : ''}
-                ${stats.length > 0 ? `<div class="monster-stats">${stats.join('')}</div>` : ''}
-              </div>
-            </a>
-          `;
-        })
+        .map((m: any) => (viewMode === 'compact' ? renderCompactTile(m) : renderCard(m)))
         .join('');
     }
 
@@ -397,6 +442,7 @@ const multiFilters = [
       }
     });
 
+    syncViewButtons();
     render();
   </script>
 </BaseLayout>
@@ -582,17 +628,49 @@ const multiFilters = [
     border-color: rgba(239, 68, 68, 0.35);
   }
 
+  /* === ТУЛБАР (ПЕРЕКЛЮЧАТЕЛЬ ВИДА + СЧЁТЧИК) === */
+  .bestiary-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .bestiary-view-switch {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .bestiary-view-switch button {
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    border-radius: var(--radius-sm);
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s;
+  }
+  .bestiary-view-switch button:hover {
+    color: var(--text-main);
+  }
+  .bestiary-view-switch button.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
   .bestiary-counter {
     font-family: var(--font-mono);
     font-size: 0.72rem;
     color: var(--text-muted);
-    margin-bottom: 8px;
-  }
-
-  .bestiary-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-    gap: 8px;
   }
 
   .bestiary-grid .empty-msg {
@@ -603,7 +681,87 @@ const multiFilters = [
     font-size: 0.88rem;
   }
 
-  /* === КАРТОЧКА СУЩЕСТВА === */
+  /* === ВИД 1: КОМПАКТНЫЕ ПЛИТКИ (3 КОЛОНКИ) === */
+  .bestiary-grid.view-compact {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    padding: 10px 12px 12px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px 7px;
+    align-content: start;
+  }
+
+  @media (max-width: 1220px) {
+    .bestiary-grid.view-compact {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 768px) {
+    .bestiary-grid.view-compact {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .monster-tile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    line-height: 1.25;
+    background: var(--bg-inset, var(--bg-sidebar));
+    border: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--monster-accent, var(--accent-border));
+    border-radius: var(--radius-sm);
+    text-decoration: none;
+    color: var(--text-main);
+    font-size: 0.82rem;
+    transition: background-color 0.1s ease, border-color 0.1s ease;
+  }
+
+  .monster-tile:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-color);
+    border-left-color: var(--monster-accent, var(--accent));
+  }
+
+  .monster-tile-name {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+  }
+  .monster-tile:hover .monster-tile-name {
+    color: var(--accent);
+  }
+
+  /* ПО прижат к правому краю и выровнен по фиксированной ширине */
+  .monster-tile-cr {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    min-width: 5.5ch;
+    text-align: right;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .monster-tile:hover .monster-tile-cr {
+    color: var(--text-secondary);
+  }
+
+  /* === ВИД 2: КАРТОЧКИ === */
+  .bestiary-grid.view-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 8px;
+  }
+
   .monster-card {
     display: flex;
     align-items: stretch;
@@ -684,6 +842,7 @@ const multiFilters = [
   .cr-badge {
     flex-shrink: 0;
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 0.66rem;
     font-weight: 700;
     color: var(--text-muted);
@@ -715,46 +874,12 @@ const multiFilters = [
     text-overflow: ellipsis;
   }
 
-  .monster-stats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 2px;
-  }
-
-  .m-stat {
-    font-family: var(--font-mono);
-    font-size: 0.66rem;
-    font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 3px;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .stat-hp {
-    background: var(--save-fort-bg);
-    color: var(--save-fort);
-  }
-
-  .stat-rp {
-    background: var(--accent-bg);
-    color: var(--accent);
-  }
-
-  .stat-ac {
-    background: var(--bg-sidebar);
-    color: var(--text-secondary);
-    border: 1px solid var(--border-subtle);
-  }
-
   /* === ВИЗУАЛЬНЫЕ ОВЕРРАЙДЫ ДЛЯ STARFINDER 1e === */
   html[data-system="sf1e"] .monster-card {
     box-shadow: var(--shadow-sm);
   }
 
-  html[data-system="sf1e"] .monster-image,
-  html[data-system="sf1e"] .stat-ac {
+  html[data-system="sf1e"] .monster-image {
     background: var(--bg-main);
   }
 
@@ -762,10 +887,6 @@ const multiFilters = [
     background: var(--accent-bg);
     color: var(--accent);
     border-color: var(--accent-border);
-    border-radius: 6px;
-  }
-
-  html[data-system="sf1e"] .m-stat {
     border-radius: 6px;
   }
 </style>

@@ -18,7 +18,7 @@ abilities:
   int: 18
   wis: 14
   cha: 12
-image: "/images/sf1e/bestiary/empty.svg"
+image: "/images/sf1e/bestiary/empty.webp"
 source: "Alien Archive 1"
 ---
 
