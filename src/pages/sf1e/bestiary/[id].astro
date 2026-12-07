@@ -79,12 +79,23 @@ const abilityList = data.abilities
       class="detail-card monster-detail-card"
       style={`--monster-accent: ${typeColor};`}
     >
-      <header
-        class:list={[
-          'monster-detail-header',
-          { 'has-avatar': Boolean(data.image), 'has-role': Boolean(roleIcon) },
-        ]}
-      >
+        <header
+          class:list={[
+            'monster-detail-header',
+            { 'has-avatar': Boolean(data.image || typeIcon), 'has-role': Boolean(roleIcon) },
+          ]}
+        >
+          {data.image ? (
+            <img src={data.image} alt={data.title} class="monster-detail-avatar" />
+          ) : typeIcon && (
+            <div class="monster-detail-avatar monster-detail-avatar--fallback" aria-hidden="true">
+              <span
+                class="monster-type-icon"
+                style={`--type-icon: url('${typeIcon}');`}
+              />
+            </div>
+          )}
+
         {data.image && (
           <img src={data.image} alt={data.title} class="monster-detail-avatar" />
         )}
@@ -281,6 +292,19 @@ const abilityList = data.abilities
     display: block;
     align-self: start;
   }
+
+  .monster-detail-avatar--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  background: var(--bg-inset, var(--bg-sidebar)) !important;
+}
+
+.monster-detail-avatar--fallback .monster-type-icon {
+  width: 50%;
+  height: 50%;
+}
 
   .monster-detail-meta {
     grid-area: meta;

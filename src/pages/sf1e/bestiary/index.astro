@@ -337,7 +337,9 @@ const multiFilters = [
 
       const imageHtml = m.image
         ? `<div class="monster-image"><img src="${escapeHtml(m.image)}" alt="${safeTitle}" loading="lazy" /></div>`
-        : `<div class="monster-image placeholder"><span>Нет фото</span></div>`;
+        : m.typeIcon
+    ? `<div class="monster-image placeholder"><span class="monster-type-icon" style="--type-icon: url('${escapeHtml(m.typeIcon)}');" aria-hidden="true"></span></div>`
+    : `<div class="monster-image placeholder"><span>Нет фото</span></div>`;
 
       return `
         <a href="/sf1e/bestiary/${encodeURIComponent(m.id)}" class="monster-card" style="--monster-accent: ${accentColor};">
@@ -808,6 +810,11 @@ const multiFilters = [
     color: var(--text-muted);
     border-right: 1px solid var(--border-subtle);
   }
+
+  .monster-image.placeholder .monster-type-icon {
+  width: 50%;
+  height: 50%;
+}
 
   .monster-info {
     display: flex;
