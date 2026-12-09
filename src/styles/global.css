@@ -751,6 +751,11 @@ a.topbar-section:hover {
   transition: color 0.12s ease, text-decoration-color 0.12s ease, opacity 0.12s ease;
 }
 
+.dice-btn.dice-btn-text {
+  font-family: inherit;
+  font-size: inherit;
+}
+
 .dice-btn:hover {
   color: var(--accent-hover);
   text-decoration-color: var(--accent-hover);
@@ -758,11 +763,12 @@ a.topbar-section:hover {
 }
 
 .dice-result {
-  font-family: var(--font-mono);
+  font-family: inherit;
   color: var(--accent);
   font-weight: 700;
-  margin-left: 3px;
+  margin-left: 4px;
 }
+
 .dice-result.crit-success {
   color: #00a824;
   text-shadow: 0 0 2px #00a824;

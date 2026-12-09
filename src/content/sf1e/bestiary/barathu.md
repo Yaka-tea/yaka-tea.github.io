@@ -53,7 +53,7 @@ source: "Alien Archive 1"
 
 ## Атаки
 ***В ближнем бою.***  
-Удар +12 (1d4+6 Дрб)
+[[Удар +12]] (1d4+6 Дрб)
 
 <details class="spoiler">
 <summary>Лор</summary>

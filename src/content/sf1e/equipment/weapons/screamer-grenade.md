@@ -36,4 +36,9 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (7к10 Звк, [оглохший](/conditions/deafened) 1к4 мин., 30 фт.)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 8%;">
+  <img src="/images/sf1e/weapons/screamer-grenade.webp" alt="" loading="lazy" />
+  <figcaption>Кричащая граната</figcaption>
+</figure>
+
 При детонации кричащая граната издаёт пронзительный визг звуковой энергии.

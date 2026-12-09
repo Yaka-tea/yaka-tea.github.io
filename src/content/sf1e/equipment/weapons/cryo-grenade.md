@@ -36,4 +36,9 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (6к8 Хол, [ошеломлённый](/conditions/staggered) 1 раунд, 20 фт.)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 8%;">
+  <img src="/images/sf1e/weapons/cryo-grenade.webp" alt="" loading="lazy" />
+  <figcaption>Криограната</figcaption>
+</figure>
+
 При ударе криогранаты высвобождают поток переохлаждённых химикатов, которые немедленно слипаются в замораживающие частицы.

@@ -486,6 +486,31 @@ const sfItems = defineCollection({
   }),
 });
 
+const sfVehicles = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/vehicles" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    level: z.number(),
+    price: z.union([z.number(), z.string()]).default('—'),
+    size: z.string(),                                    // "Средний", "Большой", "Огромный"
+    dimensions: z.string().optional(),                   // "10 фт. × 10 фт. × 5 фт."
+    type: z.string(),                                    // "Наземный", "Водный", "Наземный и воздушный" и т.д.
+    speed: z.string(),                                   // "25 фт., полная 650 фт., 75 миль/ч (земля и полёт)"
+    eac: z.number(),
+    kac: z.number(),
+    cover: z.string().default('Нет'),                    // "Нет", "Частичное", "Укрытие", "Улучшенное", "Полное"
+    hp: z.string(),                                      // "50 (25)"
+    hardness: z.number(),
+    collision: z.string(),                               // "5к6 Дрб (СЛ 13)"
+    attack: z.string().optional(),                       // "Автоотключатель (3к8 Эл)"
+    modifiers: z.string(),                               // "+2 Пилотирование, -2 атака (-4 на полной скорости)"
+    systems: z.string().optional(),                      // "Автопилот (Пилотирование +13), планетарный коммуникатор"
+    passengers: z.union([z.number(), z.string()]).default(0),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
 const sfStarships = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/starships" }),
   schema: z.object({
@@ -557,5 +582,6 @@ export const collections = {
   sfItems,
   sfRules,
   sfNews,
-  sfGlossary
+  sfGlossary,
+  sfVehicles
 };

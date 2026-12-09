@@ -1,0 +1,610 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawVehicles = await getCollection('sfVehicles');
+
+const vehiclesData = rawVehicles.map((v) => ({
+  id: v.id,
+  title: v.data.title,
+  originalTitle: v.data.originalTitle || '',
+  level: v.data.level,
+  price: v.data.price,
+  size: v.data.size,
+  type: v.data.type,
+  speed: v.data.speed,
+  eac: v.data.eac,
+  kac: v.data.kac,
+  cover: v.data.cover,
+  hp: v.data.hp,
+  hardness: v.data.hardness,
+  passengers: v.data.passengers,
+  systems: v.data.systems || '',
+  attack: v.data.attack || '',
+  source: v.data.source || '',
+}));
+
+const allTypes = [...new Set(vehiclesData.map((v) => v.type).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+
+const allSizes = [...new Set(vehiclesData.map((v) => v.size).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+
+const allSources = [...new Set(vehiclesData.map((v) => v.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Транспорт" system="sf1e" section="Снаряжение">
+  <div class="vehicles-wrapper">
+    <div class="vehicle-controls">
+      <input
+        type="text"
+        id="vehicle-search"
+        class="vehicle-input"
+        placeholder="Поиск по названию, типу, системам..."
+        autocomplete="off"
+      />
+
+      <select id="vehicle-type-filter" class="vehicle-select">
+        <option value="">Все типы</option>
+        {allTypes.map((t) => <option value={t}>{t}</option>)}
+      </select>
+
+      <select id="vehicle-size-filter" class="vehicle-select">
+        <option value="">Все размеры</option>
+        {allSizes.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      {allSources.length > 1 && (
+        <select id="vehicle-source-filter" class="vehicle-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <div class="vehicle-level-range" title="Фильтр по уровню транспорта">
+        <input
+          type="number"
+          id="vehicle-level-min"
+          class="vehicle-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="vehicle-level-max"
+          class="vehicle-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="vehicle-reset" class="vehicle-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="vehicle-counter" id="vehicle-counter"></div>
+    <div id="vehicles-container"></div>
+  </div>
+
+  <script type="application/json" id="vehicles-data" set:html={JSON.stringify(vehiclesData)} />
+
+  <script>
+    const allVehicles = JSON.parse(document.getElementById('vehicles-data')?.textContent || '[]');
+
+    const container = document.getElementById('vehicles-container')!;
+    const counter = document.getElementById('vehicle-counter')!;
+    const searchInput = document.getElementById('vehicle-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('vehicle-type-filter') as HTMLSelectElement;
+    const sizeFilter = document.getElementById('vehicle-size-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('vehicle-source-filter') as HTMLSelectElement | null;
+    const levelMinInput = document.getElementById('vehicle-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('vehicle-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('vehicle-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selType = typeFilter.value;
+      const selSize = sizeFilter.value;
+      const selSource = sourceFilter?.value || '';
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      sizeFilter.classList.toggle('has-value', Boolean(selSize));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selType || selSize || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      const filtered = allVehicles.filter((v: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(v.title).includes(q) ||
+          normalizeText(v.originalTitle).includes(q) ||
+          normalizeText(v.type).includes(q) ||
+          normalizeText(v.systems).includes(q) ||
+          normalizeText(v.attack).includes(q);
+        const matchType = !selType || v.type === selType;
+        const matchSize = !selSize || v.size === selSize;
+        const matchSource = !selSource || v.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null && v.level < minLvl) matchLevel = false;
+        if (maxLvl !== null && v.level > maxLvl) matchLevel = false;
+
+        return matchSearch && matchType && matchSize && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allVehicles.length
+          ? `Всего: ${allVehicles.length}`
+          : `Найдено: ${filtered.length} из ${allVehicles.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="vehicle-table-card"><div class="empty-msg">По заданным фильтрам транспорт не найден</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        const valA = parseNum(a[sortField]);
+        const valB = parseNum(b[sortField]);
+        if (valA !== valB) {
+          return sortDir === 'asc' ? valA - valB : valB - valA;
+        }
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      const rows = filtered
+        .map((v: any) => {
+          const subLine = `${escapeHtml(v.size)} · ${escapeHtml(v.type)}`;
+          return `
+            <tr data-href="/sf1e/equipment/vehicles/${encodeURIComponent(v.id)}" class="vehicle-row">
+              <td class="col-name">
+                <a href="/sf1e/equipment/vehicles/${encodeURIComponent(v.id)}" class="vehicle-name-link">${escapeHtml(v.title)}</a>
+                <span class="vehicle-sub">${subLine}</span>
+              </td>
+              <td class="col-num">${escapeHtml(v.level)}</td>
+              <td class="col-num">${formatPrice(v.price)}</td>
+              <td class="col-ac">${escapeHtml(v.eac)} / ${escapeHtml(v.kac)}</td>
+              <td class="col-num">${escapeHtml(v.hp)} <span class="hp-hard">/ Тв. ${escapeHtml(v.hardness)}</span></td>
+              <td class="col-text">${escapeHtml(v.speed)}</td>
+              <td class="col-num">${escapeHtml(v.passengers)}</td>
+              <td class="col-text">${escapeHtml(v.cover)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="vehicle-table-card">
+          <div class="vehicle-table-scroll">
+            <table class="vehicle-table">
+              <thead>
+                <tr>
+                  <th>Транспорт</th>
+                  <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                    Ур. <span class="sort-arrow">${lvlArrow}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                    Цена <span class="sort-arrow">${priceArrow}</span>
+                  </th>
+                  <th class="th-center">ЭКБ / ККБ</th>
+                  <th class="th-center">ПЗ / Тв.</th>
+                  <th>Скорость</th>
+                  <th class="th-center">Пасс.</th>
+                  <th>Укрытие</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    sizeFilter.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      typeFilter.value = '';
+      sizeFilter.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.vehicle-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .vehicles-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .vehicle-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .vehicle-input,
+  .vehicle-select,
+  .vehicle-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .vehicle-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .vehicle-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .vehicle-select {
+    flex: 1;
+    min-width: 135px;
+    cursor: pointer;
+  }
+
+  .vehicle-input:hover,
+  .vehicle-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .vehicle-input:focus,
+  .vehicle-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .vehicle-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .vehicle-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .vehicle-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .vehicle-level-input::-webkit-outer-spin-button,
+  .vehicle-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .vehicle-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .vehicle-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .vehicle-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .vehicle-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .vehicle-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .vehicle-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .vehicle-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .vehicle-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .vehicle-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .vehicle-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .vehicle-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .vehicle-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .vehicle-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .vehicle-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .vehicle-table th.th-center {
+    text-align: center;
+  }
+
+  .vehicle-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .vehicle-table th.th-sortable:hover,
+  .vehicle-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .vehicle-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .vehicle-row {
+    cursor: pointer;
+  }
+
+  .vehicle-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .vehicle-row:last-child td {
+    border-bottom: none;
+  }
+
+  .vehicle-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .vehicle-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .vehicle-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 190px;
+  }
+
+  .vehicle-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .vehicle-row:hover .vehicle-name-link {
+    color: var(--accent);
+  }
+
+  .vehicle-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-ac {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text-main);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .hp-hard {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+  }
+
+  .col-text {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  html[data-system="sf1e"] .vehicle-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .vehicle-table th {
+    background: var(--bg-main);
+  }
+</style>

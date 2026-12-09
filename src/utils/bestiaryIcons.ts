@@ -74,19 +74,19 @@ export const TYPE_NAMES: Record<MonsterType, string> = {
 };
 
 export const TYPE_COLORS: Record<MonsterType, string> = {
-  aberration: '#813f9b',
-  animal: '#dd5800',
-  construct: '#7e97cb',
-  dragon: '#ff0000',
-  fey: '#f855dd',
-  humanoid: '#f5ce80',
-  'magical-beast': '#00aeff',
-  'monstrous-humanoid': '#3700ff',
-  ooze: '#8eca03',
-  outsider: '#51523b',
-  plant: '#007e34',
-  undead: '#529a94',
-  vermin: '#ba0057',
+  aberration: '#7e22ce',          // Глубокий фиолетовый (чужеродность)
+  animal: '#804800',              // Жжёная охра / терракота
+  construct: '#6d809b',           // Стальной серо-синий (металл, камень)
+  dragon: '#c20000',              // Насыщенный малиново-красный 
+  fey: '#fd33cb',                 // Плотная фуксия (магический, но читаемый)
+  humanoid: '#e2c077',            // Тёплый коричневый (замена блёклому песочному)
+  'magical-beast': '#21b1ff',     // Глубокий лазурный (замена вырвиглазному голубому)
+  'monstrous-humanoid': '#ff7300',// Тёмный индиго 
+  ooze: '#96cc00',                // Кислотно-оливковый (слизь, но читается на белом)
+  outsider: '#fdd700',            // Античное золото (сохранили «небесную» идею, но дали контраст)
+  plant: '#399c00',               // Насыщенный лесной зелёный
+  undead: '#0bac7b',              // Тёмный мертвенно-бирюзовый
+  vermin: '#be0936',              // Тёмный хитиново-бордовый
 };
 
 export const TERRAIN_LABELS: Record<MonsterTerrain, string> = {

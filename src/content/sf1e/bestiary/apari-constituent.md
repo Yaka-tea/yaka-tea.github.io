@@ -49,7 +49,7 @@ source: "Alien Archive 1"
 
 ## Атаки
 ***В ближнем бою.***  
-Коготь +10 (1d6+4 Руб)
+[[Коготь +10]] (1d6+4 Руб)
 
 <details class="spoiler">
 <summary>Лор</summary>

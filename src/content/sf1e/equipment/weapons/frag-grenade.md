@@ -64,4 +64,10 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (20к6 Кол, 15 фт.)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 8%;">
+  <img src="/images/sf1e/weapons/flag-grenade.webp" alt="" loading="lazy" />
+  <figcaption>Осколочная граната</figcaption>
+</figure>
+
+
 Осколочная граната взрывается облаком шрапнели.

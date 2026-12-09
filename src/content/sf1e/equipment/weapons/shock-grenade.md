@@ -43,4 +43,9 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (9к12 Элк, 15 фт.)"
 ---
 
+<figure class="md-figure align-left" style="--fig-width: 10%;">
+  <img src="/images/sf1e/weapons/shock-grenade.webp" alt="" loading="lazy" />
+  <figcaption>Шоковая граната</figcaption>
+</figure>
+
 При ударе шоковая граната испускает импульс электрической энергии.

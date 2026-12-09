@@ -1,0 +1,248 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const vehicles = await getCollection('sfVehicles');
+  return vehicles.map((vehicle) => ({
+    params: { id: vehicle.id },
+    props: { vehicle },
+  }));
+}
+
+const { vehicle } = Astro.props;
+const { data } = vehicle;
+const { Content } = await render(vehicle);
+
+function formatPrice(val: number | string): string {
+  if (typeof val === 'number') return val.toLocaleString('ru-RU');
+  const cleaned = val.replace(/[\s,]/g, '');
+  if (cleaned !== '' && Number.isFinite(Number(cleaned))) {
+    return Number(cleaned).toLocaleString('ru-RU');
+  }
+  return val;
+}
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Транспорт">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="vehicle-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <span class="meta-pill meta-pill--accent">Уровень {data.level}</span>
+          <span class="meta-pill meta-pill--accent">{formatPrice(data.price)} кр.</span>
+          <span class="meta-pill">{data.size}</span>
+          <span class="meta-pill">{data.type}</span>
+        </div>
+      </header>
+
+      <div class="veh-statblock">
+        <div class="veh-stats-grid">
+          <div class="veh-stat">
+            <span class="veh-label">ЭКБ</span>
+            <span class="veh-val veh-val--strong">{data.eac}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">ККБ</span>
+            <span class="veh-val veh-val--strong">{data.kac}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">ПЗ (поломка)</span>
+            <span class="veh-val veh-val--strong">{data.hp}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">Твёрдость</span>
+            <span class="veh-val">{data.hardness}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">Укрытие</span>
+            <span class="veh-val">{data.cover}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">Пассажиры</span>
+            <span class="veh-val">{data.passengers}</span>
+          </div>
+          <div class="veh-stat">
+            <span class="veh-label">Столкновение</span>
+            <span class="veh-val veh-val--strong">{data.collision}</span>
+          </div>
+          {data.dimensions && (
+            <div class="veh-stat">
+              <span class="veh-label">Габариты</span>
+              <span class="veh-val">{data.dimensions}</span>
+            </div>
+          )}
+        </div>
+
+        <div class="veh-rows">
+          <div class="veh-row">
+            <span class="veh-label">Скорость:</span>{' '}
+            <span class="veh-row-val">{data.speed}</span>
+          </div>
+
+          {data.attack && (
+            <div class="veh-row">
+              <span class="veh-label">Атака:</span>{' '}
+              <span class="veh-row-val veh-val--strong">{data.attack}</span>
+            </div>
+          )}
+
+          <div class="veh-row">
+            <span class="veh-label">Модификаторы:</span>{' '}
+            <span class="veh-row-val">{data.modifiers}</span>
+          </div>
+
+          {data.systems && (
+            <div class="veh-row">
+              <span class="veh-label">Системы:</span>{' '}
+              <span class="veh-row-val">{data.systems}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .vehicle-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  /* === СТАТБЛОК ТРАНСПОРТА (в стиле силовой брони) === */
+  .veh-statblock {
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+    margin-bottom: 1.15rem;
+  }
+
+  .veh-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+    gap: 1px;
+    background: var(--border-subtle);
+  }
+
+  .veh-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 11px;
+    background: var(--bg-card);
+  }
+
+  .veh-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .veh-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+  }
+
+  .veh-val--strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .veh-rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .veh-row {
+    padding: 7px 12px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 0.82rem;
+    line-height: 1.4;
+  }
+
+  .veh-row-val {
+    color: var(--text-secondary);
+  }
+</style>

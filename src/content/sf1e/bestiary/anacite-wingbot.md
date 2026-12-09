@@ -52,10 +52,10 @@ source: "Alien Archive 1"
 
 ## Атаки
 ***В ближнем бою.***  
-Укус +4 (1d6+2 Кол)  
+[[Укус +4]] (1d6+2 Кол)  
   
 ***В дальнем бою.***  
-Лазерный луч +7 (1d4 Огн; крит. [горение](/conditions/burning) 1d4)
+[[Лазерный луч +7]] (1d4 Огн; крит. [горение](/conditions/burning) 1d4)
 
 <details class="spoiler">
 <summary>Лор</summary>

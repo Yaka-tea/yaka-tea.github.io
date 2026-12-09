@@ -1,7 +1,37 @@
-// Ищем ТОЛЬКО формулы с кубами (1d6, 2d8+4, 1d20-1, 10к6).
-// Знак "/" убран, чтобы не ломать диапазоны критов вроде 1d4/19–20.
-const diceRegex =
-  /(?<![a-zA-Zа-яА-Я0-9])(\d+\s*[dдк]\s*\d+(?:\s*[+-]\s*\d+)?)(?![a-zA-Zа-яА-Я0-9])/gi;
+// 1. Явные броски в скобках: [[Укус +14]], [[Стойкость -2]], [[Скрытая атака|4d6]]
+// 2. Обычные формулы кубов: 3d4+13, 1d6, 10к6
+const tokenRegex =
+  /\[\[([^[\]]+)\]\]|(?<![a-zA-Zа-яА-Я0-9])(\d+\s*[dдк]\s*\d+(?:\s*[+-]\s*\d+)?)(?![a-zA-Zа-яА-Я0-9])/gi;
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function parseCustomRoll(raw: string): { label: string; formula: string } {
+  // Поддержка явной формулы через "|", например: [[Скрытая атака|4d6]]
+  const pipeIndex = raw.indexOf('|');
+  if (pipeIndex !== -1) {
+    return {
+      label: raw.slice(0, pipeIndex).trim(),
+      formula: raw.slice(pipeIndex + 1).trim(),
+    };
+  }
+
+  const label = raw.trim();
+  // Ищем модификатор (+14, -2, а также длинный минус – / − из PDF)
+  const modMatch = label.match(/([+\-–−])\s*(\d+)/);
+  if (modMatch) {
+    const sign = modMatch[1] === '+' ? '+' : '-';
+    return { label, formula: `1d20${sign}${modMatch[2]}` };
+  }
+
+  // Если модификатора нет (например, [[Проверка]]) — кидаем чистый 1d20
+  return { label, formula: '1d20' };
+}
 
 export function highlightDice(rootElement: HTMLElement) {
   const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT);
@@ -10,18 +40,24 @@ export function highlightDice(rootElement: HTMLElement) {
 
   while ((node = walker.nextNode())) {
     if (node.parentElement?.closest('button, script, style, .dice-wrap, code')) continue;
-    if (node.nodeValue && diceRegex.test(node.nodeValue)) {
+    if (node.nodeValue && tokenRegex.test(node.nodeValue)) {
       textNodes.push(node as Text);
     }
-    diceRegex.lastIndex = 0;
+    tokenRegex.lastIndex = 0;
   }
 
   textNodes.forEach((textNode) => {
     const span = document.createElement('span');
-    span.innerHTML = textNode.nodeValue!.replace(
-      diceRegex,
-      '<span class="dice-wrap"><button type="button" class="dice-btn" data-formula="$&">$&</button><span class="dice-result"></span></span>'
-    );
+    span.innerHTML = textNode.nodeValue!.replace(tokenRegex, (match, customRaw, diceFormula) => {
+      if (customRaw) {
+        const { label, formula } = parseCustomRoll(customRaw);
+        return `<span class="dice-wrap"><button type="button" class="dice-btn dice-btn-text" data-formula="${escapeHtml(formula)}">${escapeHtml(label)}</button><span class="dice-result"></span></span>`;
+      }
+      if (diceFormula) {
+        return `<span class="dice-wrap"><button type="button" class="dice-btn" data-formula="${diceFormula.trim()}">${diceFormula}</button><span class="dice-result"></span></span>`;
+      }
+      return match;
+    });
     textNode.replaceWith(...span.childNodes);
   });
 }
@@ -47,7 +83,6 @@ function rollFormula(formula: string): { text: string; crit: 'none' | 'success' 
   if (operator === '+') total += modifier;
   if (operator === '-') total -= modifier;
 
-  // Если кидаем ровно 1d20 — подсвечиваем натуральную 20 и 1
   let crit: 'none' | 'success' | 'fail' = 'none';
   if (count === 1 && sides === 20) {
     if (firstRoll === 20) crit = 'success';

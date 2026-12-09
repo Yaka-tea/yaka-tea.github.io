@@ -48,7 +48,7 @@ source: "Alien Archive 1"
 
 ## Атаки
 ***В ближнем бою.***  
-Удар +18 (2d6+12 Дрб плюс 1d6 Хол и [захват](/sf1e/rules/universal-creature-rules#захват-эс))
+[[Удар +18]] (2d6+12 Дрб плюс 1d6 Хол и [захват](/sf1e/rules/universal-creature-rules#захват-эс))
 
 <details class="spoiler">
 <summary>Лор</summary>

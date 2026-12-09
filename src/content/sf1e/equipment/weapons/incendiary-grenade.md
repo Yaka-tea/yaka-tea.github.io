@@ -50,4 +50,10 @@ models:
     special: "[Взрывное](/weapon-properties/explode) (12к6 Огн, [горение](/conditions/burning) 6к6, 15 фт.)"
 ---
 
+
+<figure class="md-figure align-left" style="--fig-width: 8%;">
+  <img src="/images/sf1e/weapons/incendiary-grenade.webp" alt="" loading="lazy" />
+  <figcaption>Зажигательная граната</figcaption>
+</figure>
+
 Зажигательные гранаты детонируют веером перегретой плазмы.
