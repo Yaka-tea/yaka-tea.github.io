@@ -1,0 +1,312 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { SIZE_ORDER, SIZE_META } from '../../../../data/sf1e/starships/frames';
+
+const rawBays = await getCollection('sfExpansionBays');
+const baysData = rawBays.map((b) => ({
+  id: b.id,
+  name: b.data.title,
+  originalName: b.data.originalTitle || '',
+  bays: b.data.bays,
+  pcu: b.data.pcu,
+  cost: b.data.cost,
+  minSize: b.data.minSize ?? null,
+  shortDesc: b.data.shortDesc,
+  description: (b.body || '').trim(),
+  source: b.data.source || '',
+}));
+
+const allSources = [...new Set(baysData.map((b) => b.source).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+---
+
+<BaseLayout title="Отсеки расширения" system="sf1e" section="Звездолёты">
+  <div class="sp-wrapper">
+    <div class="sp-controls">
+      <input type="text" id="sp-search" class="sp-input" placeholder="Поиск по названию, описанию..." autocomplete="off" />
+      <select id="sp-size-filter" class="sp-select" title="Показать отсеки, доступные для выбранного размера корабля">
+        <option value="">Любой размер корабля</option>
+        {SIZE_ORDER.map((s) => <option value={s}>{s}</option>)}
+      </select>
+      {allSources.length > 1 && (
+        <select id="sp-source-filter" class="sp-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+      <button type="button" id="sp-toggle-all" class="sp-action-btn" title="Развернуть или свернуть все описания">Развернуть все</button>
+      <button type="button" id="sp-reset" class="sp-reset-btn" title="Сбросить все фильтры">✕</button>
+    </div>
+    <div class="sp-counter" id="sp-counter"></div>
+    <div id="sp-container"></div>
+  </div>
+
+  <script type="application/json" id="sp-data" set:html={JSON.stringify(baysData)} />
+  <script type="application/json" id="sp-size-meta" set:html={JSON.stringify(SIZE_META)} />
+
+  <script>
+    const allBays = JSON.parse(document.getElementById('sp-data')?.textContent || '[]');
+    const sizeMeta: Record<string, any> = JSON.parse(document.getElementById('sp-size-meta')?.textContent || '{}');
+    const container = document.getElementById('sp-container')!;
+    const counter = document.getElementById('sp-counter')!;
+    const searchInput = document.getElementById('sp-search') as HTMLInputElement;
+    const sizeFilter = document.getElementById('sp-size-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('sp-source-filter') as HTMLSelectElement | null;
+    const toggleAllBtn = document.getElementById('sp-toggle-all') as HTMLButtonElement;
+    const resetBtn = document.getElementById('sp-reset')!;
+
+    const expandedIds = new Set<string>();
+    let sortField: 'name' | 'pcu' | 'cost' = 'name';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+    function formatRichText(str: unknown): string {
+      return escapeHtml(str)
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+    
+    function handleRowNavigation(event: MouseEvent) {
+      const target = event.target as HTMLElement;
+      if (target.closest('a, button, th')) return;
+      if (window.getSelection()?.toString()) return;
+      const row = target.closest('tr.sp-row[data-href]') as HTMLElement | null;
+      if (!row?.dataset.href) return;
+      if (event.metaKey || event.ctrlKey) {
+        window.open(row.dataset.href, '_blank');
+      } else {
+        window.location.href = row.dataset.href;
+      }
+    }
+
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selSize = sizeFilter.value;
+      const selSource = sourceFilter?.value || '';
+      const selSizeNum: number | null = selSize ? sizeMeta[selSize]?.categoryNum ?? null : null;
+
+      sizeFilter.classList.toggle('has-value', Boolean(selSize));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selSize || selSource));
+
+      const filtered = allBays.filter((b: any) => {
+        const matchQ = !q || normalizeText(b.name).includes(q) || normalizeText(b.originalName).includes(q) || normalizeText(b.shortDesc).includes(q) || normalizeText(b.description).includes(q);
+        const minNum = b.minSize ? sizeMeta[b.minSize]?.categoryNum ?? 0 : 0;
+        const matchSize = selSizeNum === null || selSizeNum >= minNum;
+        const matchSrc = !selSource || b.source === selSource;
+        return matchQ && matchSize && matchSrc;
+      });
+
+      counter.textContent = filtered.length === allBays.length ? `Всего: ${allBays.length}` : `Найдено: ${filtered.length} из ${allBays.length}`;
+      const allExpanded = filtered.length > 0 && filtered.every((b: any) => expandedIds.has(b.id));
+      toggleAllBtn.textContent = allExpanded ? 'Свернуть все' : 'Развернуть все';
+
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="sp-table-card"><div class="empty-msg">По заданным фильтрам отсеки расширения не найдены</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        if (sortField === 'name') {
+          const cmp = a.name.localeCompare(b.name, 'ru');
+          return sortDir === 'asc' ? cmp : -cmp;
+        }
+        const valA = Number(a[sortField] ?? 0);
+        const valB = Number(b[sortField] ?? 0);
+        if (valA !== valB) return sortDir === 'asc' ? valA - valB : valB - valA;
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      const arrow = (field: typeof sortField) => sortField === field ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      const rowsHtml = filtered.map((b: any) => {
+        const href = `/sf1e/starships/expansion-bays/${encodeURIComponent(b.id)}`;
+        const isOpen = expandedIds.has(b.id);
+        const detailRow = isOpen
+          ? `<tr class="sp-detail-row"><td colspan="5"><div class="sp-detail-body"><p>${formatRichText(b.description)}</p></div></td></tr>`
+          : '';
+        return `
+          <tr class="sp-row ${isOpen ? 'is-open' : ''}" data-id="${escapeHtml(b.id)}" data-href="${href}">
+            <td class="col-name">
+              <div class="sp-name-wrap">
+                <button type="button" class="sp-expand-btn" data-toggle="${escapeHtml(b.id)}" title="${isOpen ? 'Свернуть описание' : 'Быстрый просмотр описания'}">${isOpen ? '▾' : '▸'}</button>
+                <div>
+                  <a href="${href}" class="sp-name">${escapeHtml(b.name)}</a>
+                  ${b.originalName ? `<span class="sp-orig">${escapeHtml(b.originalName)}</span>` : ''}
+                </div>
+              </div>
+            </td>
+            <td class="col-num">${escapeHtml(b.bays)}</td>
+            <td class="col-num">${escapeHtml(b.pcu)}</td>
+            <td class="col-num col-strong">${escapeHtml(b.cost)}</td>
+            <td class="col-short">${formatRichText(b.shortDesc)}</td>
+          </tr>
+          ${detailRow}`;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="sp-table-card"><div class="sp-table-scroll"><table class="sp-table">
+          <thead><tr>
+            <th class="th-sortable ${sortField === 'name' ? 'is-sorted' : ''}" data-sort="name">Отсек расширения <span class="sort-arrow">${arrow('name')}</span></th>
+            <th class="th-center">Отсеки</th>
+            <th class="th-center th-sortable ${sortField === 'pcu' ? 'is-sorted' : ''}" data-sort="pcu">ЕЭ <span class="sort-arrow">${arrow('pcu')}</span></th>
+            <th class="th-center th-sortable ${sortField === 'cost' ? 'is-sorted' : ''}" data-sort="cost">ОП <span class="sort-arrow">${arrow('cost')}</span></th>
+            <th>Краткое описание</th>
+          </tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table></div></div>`;
+    }
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const toggleBtn = target.closest('button[data-toggle]') as HTMLElement | null;
+      if (toggleBtn?.dataset.toggle) {
+        const id = toggleBtn.dataset.toggle;
+        if (expandedIds.has(id)) expandedIds.delete(id);
+        else expandedIds.add(id);
+        render();
+        return;
+      }
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as typeof sortField;
+        if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        else { sortField = field; sortDir = 'asc'; }
+        render();
+        return;
+      }
+      handleRowNavigation(event);
+    });
+
+    toggleAllBtn.addEventListener('click', () => {
+      const visibleRows = [...container.querySelectorAll('tr.sp-row')] as HTMLElement[];
+      const allOpen = visibleRows.length > 0 && visibleRows.every((r) => expandedIds.has(r.dataset.id!));
+      for (const r of visibleRows) {
+        if (allOpen) expandedIds.delete(r.dataset.id!);
+        else expandedIds.add(r.dataset.id!);
+      }
+      render();
+    });
+
+    searchInput.addEventListener('input', render);
+    sizeFilter.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    resetBtn.addEventListener('click', () => { searchInput.value = ''; sizeFilter.value = ''; if (sourceFilter) sourceFilter.value = ''; render(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) { searchInput.value = ''; render(); } });
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .sp-wrapper { width: 100%; max-width: 100%; }
+  .sp-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .sp-input, .sp-select, .sp-action-btn, .sp-reset-btn {
+    height: 32px; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    padding: 0 9px; font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+  .sp-input { flex: 2; min-width: 190px; }
+  .sp-input::placeholder { color: var(--text-muted); }
+  .sp-select { flex: 1; min-width: 140px; cursor: pointer; }
+  .sp-action-btn { cursor: pointer; color: var(--text-secondary); white-space: nowrap; flex-shrink: 0; }
+  .sp-input:hover, .sp-select:hover, .sp-action-btn:hover { border-color: var(--border-strong); color: var(--text-main); }
+  .sp-input:focus, .sp-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .sp-select.has-value { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .sp-bp-range { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .sp-bp-input {
+    width: 68px; height: 32px; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    padding: 0 7px; font-size: 0.82rem; font-family: var(--font-mono); text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s; -moz-appearance: textfield;
+  }
+  .sp-bp-input::-webkit-outer-spin-button, .sp-bp-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .sp-bp-input::placeholder { color: var(--text-muted); font-family: inherit; font-size: 0.76rem; }
+  .sp-bp-input:hover { border-color: var(--border-strong); }
+  .sp-bp-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .sp-bp-input.has-value { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .bp-sep { color: var(--text-muted); font-size: 0.78rem; user-select: none; }
+  .sp-reset-btn {
+    cursor: pointer; color: var(--text-muted); width: 32px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; opacity: 0.4; flex-shrink: 0;
+  }
+  .sp-reset-btn.has-active { opacity: 1; color: var(--text-secondary); border-color: var(--border-strong); }
+  .sp-reset-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.12); color: #ef4444; border-color: rgba(239, 68, 68, 0.35); }
+  .sp-counter { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px; }
+  .sp-group { margin-bottom: 1.25rem; }
+  .sp-group:last-child { margin-bottom: 0; }
+  .sp-divider { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; user-select: none; }
+  .sp-divider .divider-title { margin: 0; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); white-space: nowrap; }
+  .sp-divider .divider-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+  .sp-divider .divider-line { flex: 1; min-width: 24px; height: 1px; background: var(--border-subtle); }
+  .sp-divider .divider-count { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); background: var(--bg-sidebar); border: 1px solid var(--border-subtle); border-radius: 99px; padding: 0 6px; }
+  .sp-table-card { border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); overflow: hidden; }
+  .sp-table-card .empty-msg { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); font-size: 0.88rem; }
+  .sp-table-scroll { width: 100%; overflow-x: auto; }
+  .sp-table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0; font-size: 0.82rem; color: var(--text-main); }
+  .sp-table th {
+    background: var(--bg-sidebar); border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
+    text-align: left; padding: 7px 10px; white-space: nowrap;
+  }
+  .sp-table th:first-child { padding-left: 15px; }
+  .sp-table th.th-center { text-align: center; }
+  .sp-table th.th-sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
+  .sp-table th.th-sortable:hover, .sp-table th.th-sortable.is-sorted { color: var(--accent); }
+  .sp-table th.th-sortable .sort-arrow { display: inline-block; font-size: 0.6rem; margin-left: 2px; vertical-align: middle; }
+  .sp-table td { padding: 7px 10px; vertical-align: middle; line-height: 1.35; border-bottom: 1px solid var(--border-subtle); transition: background-color 0.1s ease; }
+  .sp-table tbody tr:last-child td { border-bottom: none; }
+  .sp-row { cursor: pointer; }
+  .sp-row td:first-child { border-left: 3px solid var(--accent-border); padding-left: 12px; transition: background-color 0.1s ease, border-left-color 0.1s ease; }
+  .sp-row:hover td, .sp-row.is-open td { background: var(--bg-card-hover); }
+  .sp-row:hover td:first-child, .sp-row.is-open td:first-child { border-left-color: var(--accent); }
+  .col-name { min-width: 200px; }
+  .sp-name-wrap { display: flex; align-items: flex-start; gap: 6px; }
+  .sp-expand-btn {
+    background: transparent; border: 1px solid transparent; border-radius: 4px;
+    color: var(--text-muted); width: 20px; height: 20px; padding: 0; margin-top: 1px;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; font-size: 0.72rem;
+    transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+  }
+  .sp-expand-btn:hover { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+  .sp-name { display: inline-block; font-weight: 600; font-size: 0.85rem; color: var(--text-main); text-decoration: none; line-height: 1.25; }
+  .sp-row:hover .sp-name { color: var(--accent); }
+  .sp-orig { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted); }
+  .sp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; }
+  .sp-type-badge { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; padding: 0 5px; border-radius: 4px; background: var(--bg-main); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+  .sp-type-badge--tracking { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+  .col-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.78rem; color: var(--text-secondary); text-align: center; white-space: nowrap; }
+  .col-strong { color: var(--text-main); font-weight: 600; }
+  .col-calc { color: var(--accent); font-weight: 600; }
+  .col-damage { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--text-main); white-space: nowrap; }
+  .col-short, .col-special { font-size: 0.78rem; color: var(--text-secondary); }
+  .col-maneuver { white-space: nowrap; }
+  .maneuver-grade { display: block; font-weight: 500; font-size: 0.82rem; color: var(--text-main); }
+  .maneuver-sub { display: block; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+  .hp-main { font-weight: 600; color: var(--text-main); }
+  .hp-inc { color: var(--text-muted); font-size: 0.72rem; }
+  .col-bays { text-align: center; min-width: 72px; }
+  .bays-count { display: block; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-main); }
+  .bays-note { display: block; margin-top: 2px; font-size: 0.68rem; line-height: 1.25; color: var(--text-muted); max-width: 150px; margin-left: auto; margin-right: auto; }
+  .col-mounts { min-width: 240px; font-size: 0.77rem; color: var(--text-secondary); }
+  .mount-line { line-height: 1.38; }
+  .mount-arc { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--text-main); }
+  .muted-dash { color: var(--text-muted); }
+  .sp-detail-row td { padding: 0; background: var(--bg-main); border-left: 3px solid var(--accent); }
+  .sp-detail-body { padding: 10px 16px 12px 38px; font-size: 0.82rem; line-height: 1.5; color: var(--text-secondary); }
+  .sp-detail-body p { margin: 0; }
+  .sp-detail-body a, .col-short a { color: var(--link-cond); text-decoration: none; border-bottom: 1px dashed var(--link-cond); }
+  .sp-detail-body a:hover, .col-short a:hover { color: var(--link-cond-hover); border-bottom-style: solid; }
+  html[data-system="sf1e"] .sp-table-card { box-shadow: var(--shadow-sm); }
+  html[data-system="sf1e"] .sp-table th, html[data-system="sf1e"] .sp-divider .divider-count { background: var(--bg-main); }
+  html[data-system="sf1e"] .sp-divider .divider-title { font-family: var(--font-serif); font-weight: 400; letter-spacing: 0.06em; }
+</style>

@@ -1,0 +1,212 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+
+const sections = [
+  {
+    title: 'Готовые звездолёты',
+    desc: 'Примеры и готовые статблоки кораблей от шаттлов до дредноутов',
+    href: '/sf1e/starships/ships',
+    icon: '/icons/sf1e/ships/space-shuttle.svg',
+    ready: true,
+  },
+  {
+    title: 'Базовые корпуса',
+    desc: 'Размеры, манёвренность, Пункты Корпуса, крепления и отсеки расширения',
+    href: '/sf1e/starships/frames',
+    ready: true,
+  },
+  {
+    title: 'Вооружение',
+    desc: 'Лёгкое, тяжёлое и крупнокалиберное оружие прямой наводки и самонаводящееся',
+    href: '/sf1e/starships/weapons',
+    ready: true,
+  },
+  {
+    title: 'Энергоядра',
+    desc: 'Источники энергии (ЕЭ) для звездолётов разных размеров',
+    href: '/sf1e/starships/power-cores',
+    ready: true,
+  },
+  {
+    title: 'Маршевые двигатели',
+    desc: 'Скорость в гексах, модификаторы пилотирования и потребление ЕЭ',
+    href: '/sf1e/starships/thrusters',
+    ready: true,
+  },
+  {
+    title: 'Двигатели Дрейфа',
+    desc: 'Рейтинг Дрейфа, минимальные ЕЭ и расчёт стоимости по размеру корабля',
+    href: '/sf1e/starships/drift-engines',
+    ready: true,
+  },
+{
+    title: 'Броня звездолётов',
+    desc: 'Бонусы к КБ, штрафы к ЗЦ и повороту, расчёт цены по размеру корабля',
+    href: '/sf1e/starships/armor',
+    icon: '/icons/sf1e/starships/shield.svg',
+    ready: true,
+  },
+  {
+    title: 'Щиты',
+    desc: 'Энергетические щиты, запас ПЩ, скорость восстановления и потребление ЕЭ',
+    href: '/sf1e/starships/shields',
+    icon: '/icons/sf1e/starships/shield.svg',
+    ready: true,
+  },
+  {
+    title: 'Защитные контрмеры',
+    desc: 'Системы помех и бонусы к Защите от цели (ЗЦ)',
+    href: '/sf1e/starships/countermeasures',
+    icon: '/icons/sf1e/starships/shield.svg',
+    ready: true,
+  },
+  {
+    title: 'Компьютеры звездолётов',
+    desc: 'Моноузлы, дуоузлы, триузлы и тетраузлы с бонусами к проверкам экипажа',
+    href: '/sf1e/starships/computers',
+    icon: '/icons/sf1e/starships/shield.svg',
+    ready: true,
+  },
+  {
+    title: 'Сенсоры',
+    desc: 'Системы сканирования ближнего, среднего и дальнего действия',
+    href: '/sf1e/starships/sensors',
+    icon: '/icons/sf1e/starships/shield.svg',
+    ready: true,
+  },
+  {
+    title: 'Отсеки расширения',
+    desc: 'Грузовые трюмы, лаборатории, медотсеки, ангары и контрабандистские тайники',
+    href: '/sf1e/starships/expansion-bays',
+    ready: true,
+  },
+{
+    title: 'Системы безопасности',
+    desc: 'Защита от взлома, биометрические замки, противопехотное оружие и самоуничтожение',
+    href: '/sf1e/starships/security',
+    icon: '/icons/sf1e/starships/security.svg',
+    ready: true,
+  },
+  {
+    title: 'Каюты экипажа',
+    desc: 'Обычные, хорошие и роскошные жилые отсеки для экипажа',
+    href: '/sf1e/starships/crew-quarters',
+    icon: '/icons/sf1e/starships/security.svg',
+    ready: true,
+  },
+];
+---
+
+<BaseLayout title="Звездолёты" system="sf1e">
+  <div class="ship-hub-grid">
+    {sections.map((s) =>
+      s.ready ? (
+        <a href={s.href} class="ship-hub-card">
+          <h2 class="ship-hub-title">
+            {s.title}
+          </h2>
+          <p class="ship-hub-desc">{s.desc}</p>
+        </a>
+      ) : (
+        <div class="ship-hub-card disabled" title="Раздел в разработке">
+          <div class="ship-hub-head">
+            <h2 class="ship-hub-title">
+
+              {s.title}
+            </h2>
+            <span class="ship-hub-badge">Скоро</span>
+          </div>
+          <p class="ship-hub-desc">{s.desc}</p>
+        </div>
+      )
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .ship-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 10px;
+  }
+
+  .ship-hub-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0.9rem 1.1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    text-decoration: none;
+    transition: background-color 0.12s, border-color 0.12s;
+  }
+
+  a.ship-hub-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+
+  .ship-hub-card.disabled {
+    opacity: 0.55;
+    border-left-color: var(--border-strong);
+    cursor: not-allowed;
+  }
+
+  .ship-hub-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ship-hub-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--text-main);
+  }
+
+  .ship-hub-icon {
+    display: inline-block;
+    width: 1.3em;
+    height: 1.3em;
+    flex-shrink: 0;
+    background-color: #000;
+    -webkit-mask-image: var(--hub-icon);
+    mask-image: var(--hub-icon);
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
+  }
+
+  a.ship-hub-card:hover .ship-hub-title {
+    color: var(--accent);
+  }
+
+  .ship-hub-desc {
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+  }
+
+  .ship-hub-badge {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    padding: 1px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-main);
+    color: var(--text-muted);
+    border: 1px solid var(--border-subtle);
+  }
+</style>

@@ -1,0 +1,377 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const ships = await getCollection('sfStarships');
+  return ships.map((ship) => ({
+    params: { id: ship.id },
+    props: { ship },
+  }));
+}
+
+function formatRich(val?: string | number | null): string {
+  if (val === undefined || val === null || val === '') return '—';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+}
+
+const { ship } = Astro.props;
+const { data } = ship;
+const { Content } = await render(ship);
+
+const attackArcs = [
+  { label: 'Нос', value: data.attacks?.forward },
+  { label: 'Левый борт', value: data.attacks?.port },
+  { label: 'Правый борт', value: data.attacks?.starboard },
+  { label: 'Корма', value: data.attacks?.aft },
+  { label: 'Турель', value: data.attacks?.turret },
+].filter((a) => Boolean(a.value));
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Готовые звездолёты">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="ship-detail-header">
+        <div class="title-group">
+          <h1>
+            {data.title}
+            {data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}
+          </h1>
+          {data.source && (
+            <span class="source-tag" title="Источник">{data.source}</span>
+          )}
+        </div>
+
+        <div class="meta-pills">
+          <a href="/sf1e/starships/ships" class="meta-pill meta-pill--link">← Все звездолёты</a>
+          <span class="meta-pill meta-pill--accent">Ранг {data.tier}</span>
+          <span class="meta-pill">{data.size}</span>
+          <span class="meta-pill meta-pill--rich" set:html={formatRich(data.frame)} />
+        </div>
+      </header>
+
+      <div class="ship-statblock">
+        <!-- 1. Основные боевые и ходовые характеристики -->
+        <div class="ship-stats-grid">
+          <div class="ship-stat">
+            <span class="ship-label">Скорость</span>
+            <span class="ship-val ship-val--strong" set:html={formatRich(data.speed)} />
+          </div>
+          <div class="ship-stat">
+            <span class="ship-label">Манёвренность</span>
+            <span class="ship-val">{data.maneuverability}</span>
+          </div>
+          {data.drift !== undefined && data.drift !== '' && (
+            <div class="ship-stat">
+              <span class="ship-label">Дрейф</span>
+              <span class="ship-val ship-val--strong">{data.drift}</span>
+            </div>
+          )}
+          <div class="ship-stat">
+            <span class="ship-label">КБ / ЗЦ</span>
+            <span class="ship-val ship-val--strong">{data.ac} / {data.tl}</span>
+          </div>
+          <div class="ship-stat">
+            <span class="ship-label">ПК</span>
+            <span class="ship-val ship-val--strong">{data.hp}</span>
+          </div>
+          <div class="ship-stat">
+            <span class="ship-label">ПУ / КП</span>
+            <span class="ship-val">{data.dt} / {data.ct}</span>
+          </div>
+          {data.complement !== undefined && data.complement !== '' && (
+            <div class="ship-stat">
+              <span class="ship-label">Экипаж</span>
+              <span class="ship-val">{data.complement}</span>
+            </div>
+          )}
+        </div>
+
+        <!-- 2. Щиты и вооружение -->
+        {(data.shields || attackArcs.length > 0) && (
+          <div class="ship-block-section">
+            {data.shields && (
+              <div class="ship-line">
+                <span class="ship-line-label">Щиты:</span>{' '}
+                <span set:html={formatRich(data.shields)} />
+              </div>
+            )}
+
+            {attackArcs.map((arc) => (
+              <div class="ship-line">
+                <span class="ship-line-label">Атака ({arc.label}):</span>{' '}
+                <span set:html={formatRich(arc.value)} />
+              </div>
+            ))}
+          </div>
+        )}
+
+        <!-- 3. Системы и отсеки -->
+        <div class="ship-block-section">
+          <div class="ship-line">
+            <span class="ship-line-label">Энергоядро:</span>{' '}
+            <span set:html={formatRich(data.powerCore)} />
+          </div>
+          <div class="ship-line">
+            <span class="ship-line-label">Двигатель Дрейфа:</span>{' '}
+            <span set:html={formatRich(data.driftEngine)} />
+          </div>
+          {data.systems && (
+            <div class="ship-line">
+              <span class="ship-line-label">Системы:</span>{' '}
+              <span set:html={formatRich(data.systems)} />
+            </div>
+          )}
+          <div class="ship-line">
+            <span class="ship-line-label">Отсеки расширения:</span>{' '}
+            <span set:html={formatRich(data.expansionBays)} />
+          </div>
+          {data.modifiers && (
+            <div class="ship-line">
+              <span class="ship-line-label">Модификаторы:</span>{' '}
+              <span set:html={formatRich(data.modifiers)} />
+            </div>
+          )}
+          {data.specialAbilities && (
+            <div class="ship-line">
+              <span class="ship-line-label">Особые способности:</span>{' '}
+              <span set:html={formatRich(data.specialAbilities)} />
+            </div>
+          )}
+        </div>
+
+        <!-- 4. Экипаж -->
+        {data.crew && data.crew.length > 0 && (
+          <div class="ship-block-section">
+            <div class="ship-subhead">Экипаж</div>
+            <div class="ship-crew-list">
+              {data.crew.map((member) => (
+                <div class="ship-line">
+                  <span class="ship-line-label">{member.role}:</span>{' '}
+                  <span set:html={formatRich(member.skills)} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .ship-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .meta-pill--link {
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .meta-pill--link:hover {
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .meta-pill--rich :global(a) {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 500;
+  }
+  .meta-pill--rich :global(a):hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .ship-image-wrap {
+    margin-bottom: 1rem;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+    background: var(--bg-main);
+    max-width: 560px;
+  }
+
+  .ship-image-wrap img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  /* === СТАТБЛОК === */
+  .ship-statblock {
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+    margin-bottom: 1.15rem;
+  }
+
+  .ship-stats-grid {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--bg-card);
+    margin: -1px 0 0 -1px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .ship-stat {
+    flex: 1 1 130px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border-subtle);
+    min-width: 0;
+  }
+
+  .ship-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .ship-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .ship-val--strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .ship-block-section {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ship-block-section:last-child {
+    border-bottom: none;
+  }
+
+  .ship-subhead {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    margin-bottom: 2px;
+  }
+
+  .ship-crew-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .ship-line {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .ship-line-label {
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .ship-line :global(a),
+  .ship-val :global(a) {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--accent-border);
+    transition: color 0.12s, border-bottom-color 0.12s;
+  }
+
+  .ship-line :global(a):hover,
+  .ship-val :global(a):hover {
+    color: var(--accent);
+    border-bottom-style: solid;
+    border-bottom-color: var(--accent);
+  }
+</style>

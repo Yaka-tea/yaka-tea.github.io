@@ -1,0 +1,354 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { SIZE_ORDER, MANEUVERABILITY_ORDER, SIZE_META } from '../../../../data/sf1e/starships/frames';
+
+const rawFrames = await getCollection('sfStarshipFrames');
+const framesData = rawFrames.map((f) => ({
+  id: f.id,
+  name: f.data.title,
+  originalName: f.data.originalTitle || '',
+  size: f.data.size,
+  maneuverability: f.data.maneuverability,
+  pilotingMod: f.data.pilotingMod,
+  turn: f.data.turn,
+  hp: f.data.hp,
+  hpIncrement: f.data.hpIncrement,
+  dt: f.data.dt ?? null,
+  ct: f.data.ct,
+  mounts: f.data.mounts || {},
+  expansionBays: f.data.expansionBays,
+  expansionNote: f.data.expansionNote || '',
+  minCrew: f.data.minCrew,
+  maxCrew: f.data.maxCrew,
+  cost: f.data.cost,
+  source: f.data.source || '',
+}));
+
+const presentSizes = SIZE_ORDER.filter((s) => framesData.some((f) => f.size === s));
+const allSources = [...new Set(framesData.map((f) => f.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Базовые корпуса" system="sf1e" section="Звездолёты">
+  <div class="sp-wrapper">
+    <div class="sp-controls">
+      <input type="text" id="sp-search" class="sp-input" placeholder="Поиск по названию, креплениям, примечаниям..." autocomplete="off" />
+      <select id="sp-size-filter" class="sp-select">
+        <option value="">Все размеры</option>
+        {presentSizes.map((s) => <option value={s}>{s}</option>)}
+      </select>
+      <select id="sp-maneuver-filter" class="sp-select">
+        <option value="">Любая манёвренность</option>
+        {MANEUVERABILITY_ORDER.map((m) => <option value={m}>{m}</option>)}
+      </select>
+      {allSources.length > 1 && (
+        <select id="sp-source-filter" class="sp-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+      <div class="sp-bp-range" title="Фильтр по стоимости в Очках постройки (ОП)">
+        <input type="number" id="sp-bp-min" class="sp-bp-input" placeholder="ОП от" min="0" />
+        <span class="bp-sep">—</span>
+        <input type="number" id="sp-bp-max" class="sp-bp-input" placeholder="до" min="0" />
+      </div>
+      <button type="button" id="sp-reset" class="sp-reset-btn" title="Сбросить все фильтры">✕</button>
+    </div>
+    <div class="sp-counter" id="sp-counter"></div>
+    <div id="sp-container"></div>
+  </div>
+
+  <script type="application/json" id="sp-data" set:html={JSON.stringify(framesData)} />
+  <script type="application/json" id="sp-size-order" set:html={JSON.stringify(SIZE_ORDER)} />
+  <script type="application/json" id="sp-size-meta" set:html={JSON.stringify(SIZE_META)} />
+
+  <script>
+    const allFrames = JSON.parse(document.getElementById('sp-data')?.textContent || '[]');
+    const sizeOrder: string[] = JSON.parse(document.getElementById('sp-size-order')?.textContent || '[]');
+    const sizeMeta: Record<string, any> = JSON.parse(document.getElementById('sp-size-meta')?.textContent || '{}');
+
+    const container = document.getElementById('sp-container')!;
+    const counter = document.getElementById('sp-counter')!;
+    const searchInput = document.getElementById('sp-search') as HTMLInputElement;
+    const sizeFilter = document.getElementById('sp-size-filter') as HTMLSelectElement;
+    const maneuverFilter = document.getElementById('sp-maneuver-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('sp-source-filter') as HTMLSelectElement | null;
+    const bpMinInput = document.getElementById('sp-bp-min') as HTMLInputElement;
+    const bpMaxInput = document.getElementById('sp-bp-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('sp-reset')!;
+
+    let sortField: 'cost' | 'hp' | 'expansionBays' | 'minCrew' = 'cost';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    const ARC_LABELS: [string, string][] = [
+      ['forward', 'Нос'], ['port', 'Лев. борт'], ['starboard', 'Прав. борт'], ['aft', 'Корма'], ['turret', 'Турель'],
+    ];
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+    function mountsToSearchText(mounts: Record<string, string | undefined>): string {
+      return ARC_LABELS.map(([key, label]) => (mounts[key] ? `${label} ${mounts[key]}` : '')).filter(Boolean).join(' ');
+    }
+    function renderMounts(mounts: Record<string, string | undefined>): string {
+      const lines = ARC_LABELS.filter(([key]) => Boolean(mounts[key])).map(
+        ([key, label]) => `<div class="mount-line"><span class="mount-arc">${label}:</span> ${escapeHtml(mounts[key])}</div>`
+      );
+      return lines.length > 0 ? lines.join('') : '<span class="muted-dash">—</span>';
+    }
+    function formatCrew(min: number, max: number): string {
+      return min === max ? String(min) : `${min}–${max}`;
+    }
+    
+    function handleRowNavigation(event: MouseEvent) {
+      const target = event.target as HTMLElement;
+      if (target.closest('a, button, th')) return;
+      if (window.getSelection()?.toString()) return;
+      const row = target.closest('tr.sp-row[data-href]') as HTMLElement | null;
+      if (!row?.dataset.href) return;
+      if (event.metaKey || event.ctrlKey) {
+        window.open(row.dataset.href, '_blank');
+      } else {
+        window.location.href = row.dataset.href;
+      }
+    }
+
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selSize = sizeFilter.value;
+      const selManeuver = maneuverFilter.value;
+      const selSource = sourceFilter?.value || '';
+      const minBp = bpMinInput.value !== '' ? Number(bpMinInput.value) : null;
+      const maxBp = bpMaxInput.value !== '' ? Number(bpMaxInput.value) : null;
+
+      sizeFilter.classList.toggle('has-value', Boolean(selSize));
+      maneuverFilter.classList.toggle('has-value', Boolean(selManeuver));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      bpMinInput.classList.toggle('has-value', minBp !== null);
+      bpMaxInput.classList.toggle('has-value', maxBp !== null);
+      resetBtn.classList.toggle('has-active', Boolean(q || selSize || selManeuver || selSource || minBp !== null || maxBp !== null));
+
+      const filtered = allFrames.filter((f: any) => {
+        const matchSearch = !q || normalizeText(f.name).includes(q) || normalizeText(f.originalName).includes(q) || normalizeText(f.expansionNote).includes(q) || normalizeText(mountsToSearchText(f.mounts || {})).includes(q);
+        const matchSize = !selSize || f.size === selSize;
+        const matchManeuver = !selManeuver || f.maneuverability === selManeuver;
+        const matchSource = !selSource || f.source === selSource;
+        let matchBp = true;
+        if (minBp !== null && f.cost < minBp) matchBp = false;
+        if (maxBp !== null && f.cost > maxBp) matchBp = false;
+        return matchSearch && matchSize && matchManeuver && matchSource && matchBp;
+      });
+
+      counter.textContent = filtered.length === allFrames.length ? `Всего корпусов: ${allFrames.length}` : `Найдено: ${filtered.length} из ${allFrames.length}`;
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="sp-table-card"><div class="empty-msg">По заданным фильтрам корпуса не найдены</div></div>';
+        return;
+      }
+
+      const grouped = new Map<string, any[]>();
+      for (const f of filtered) {
+        if (!grouped.has(f.size)) grouped.set(f.size, []);
+        grouped.get(f.size)!.push(f);
+      }
+      const orderedSizes = [...sizeOrder.filter((s) => grouped.has(s)), ...[...grouped.keys()].filter((s) => !sizeOrder.includes(s))];
+      const arrow = (field: typeof sortField) => sortField === field ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      let html = '';
+      for (const sizeName of orderedSizes) {
+        const items = grouped.get(sizeName)!;
+        const meta = sizeMeta[sizeName];
+        items.sort((a, b) => {
+          const valA = Number(a[sortField] ?? 0);
+          const valB = Number(b[sortField] ?? 0);
+          if (valA !== valB) return sortDir === 'asc' ? valA - valB : valB - valA;
+          return a.name.localeCompare(b.name, 'ru');
+        });
+
+        const rowsHtml = items.map((f) => {
+          const href = `/sf1e/starships/frames/${encodeURIComponent(f.id)}`;
+          return `
+            <tr class="sp-row" data-href="${href}">
+              <td class="col-name">
+                <a href="${href}" class="sp-name">${escapeHtml(f.name)}</a>
+                ${f.originalName ? `<span class="sp-orig">${escapeHtml(f.originalName)}</span>` : ''}
+              </td>
+              <td class="col-num col-strong">${escapeHtml(f.cost)}</td>
+              <td class="col-maneuver">
+                <span class="maneuver-grade">${escapeHtml(f.maneuverability)}</span>
+                <span class="maneuver-sub">${escapeHtml(f.pilotingMod)} Пилот., пов. ${escapeHtml(f.turn)}</span>
+              </td>
+              <td class="col-num"><span class="hp-main">${escapeHtml(f.hp)}</span> <span class="hp-inc">(+${escapeHtml(f.hpIncrement)})</span></td>
+              <td class="col-num">${f.dt !== null && f.dt !== undefined ? escapeHtml(f.dt) : '—'} / ${escapeHtml(f.ct)}</td>
+              <td class="col-bays">
+                <span class="bays-count">${f.expansionBays > 0 ? escapeHtml(f.expansionBays) : '—'}</span>
+                ${f.expansionNote ? `<span class="bays-note">${escapeHtml(f.expansionNote)}</span>` : ''}
+              </td>
+              <td class="col-num">${formatCrew(f.minCrew, f.maxCrew)}</td>
+              <td class="col-mounts">${renderMounts(f.mounts || {})}</td>
+            </tr>`;
+        }).join('');
+
+        const metaBadge = meta ? `<span class="divider-meta">КБ/ЗЦ ${escapeHtml(meta.acTlMod)} · ${escapeHtml(meta.length)} · до ${meta.maxMountsPerArc} крепл./сектор</span>` : '';
+        html += `
+          <section class="sp-group">
+            <div class="sp-divider">
+              <h2 class="divider-title">${escapeHtml(sizeName)}</h2>
+              ${metaBadge}
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="sp-table-card"><div class="sp-table-scroll"><table class="sp-table">
+              <thead><tr>
+                <th>Корпус</th>
+                <th class="th-center th-sortable ${sortField === 'cost' ? 'is-sorted' : ''}" data-sort="cost">ОП <span class="sort-arrow">${arrow('cost')}</span></th>
+                <th>Манёвренность</th>
+                <th class="th-center th-sortable ${sortField === 'hp' ? 'is-sorted' : ''}" data-sort="hp">ПК <span class="sort-arrow">${arrow('hp')}</span></th>
+                <th class="th-center">ПУ / КП</th>
+                <th class="th-center th-sortable ${sortField === 'expansionBays' ? 'is-sorted' : ''}" data-sort="expansionBays">Отсеки <span class="sort-arrow">${arrow('expansionBays')}</span></th>
+                <th class="th-center th-sortable ${sortField === 'minCrew' ? 'is-sorted' : ''}" data-sort="minCrew">Экипаж <span class="sort-arrow">${arrow('minCrew')}</span></th>
+                <th>Стартовые крепления</th>
+              </tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table></div></div>
+          </section>`;
+      }
+      container.innerHTML = html;
+    }
+
+    container.addEventListener('click', (event) => {
+      const sortHeader = (event.target as HTMLElement).closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as typeof sortField;
+        if (sortField === field) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        else { sortField = field; sortDir = 'asc'; }
+        render();
+        return;
+      }
+      handleRowNavigation(event);
+    });
+
+    searchInput.addEventListener('input', render);
+    sizeFilter.addEventListener('change', render);
+    maneuverFilter.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    bpMinInput.addEventListener('input', render);
+    bpMaxInput.addEventListener('input', render);
+    resetBtn.addEventListener('click', () => { searchInput.value = ''; sizeFilter.value = ''; maneuverFilter.value = ''; if (sourceFilter) sourceFilter.value = ''; bpMinInput.value = ''; bpMaxInput.value = ''; render(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) { searchInput.value = ''; render(); } });
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .sp-wrapper { width: 100%; max-width: 100%; }
+  .sp-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .sp-input, .sp-select, .sp-action-btn, .sp-reset-btn {
+    height: 32px; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    padding: 0 9px; font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+  .sp-input { flex: 2; min-width: 190px; }
+  .sp-input::placeholder { color: var(--text-muted); }
+  .sp-select { flex: 1; min-width: 140px; cursor: pointer; }
+  .sp-action-btn { cursor: pointer; color: var(--text-secondary); white-space: nowrap; flex-shrink: 0; }
+  .sp-input:hover, .sp-select:hover, .sp-action-btn:hover { border-color: var(--border-strong); color: var(--text-main); }
+  .sp-input:focus, .sp-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .sp-select.has-value { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .sp-bp-range { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .sp-bp-input {
+    width: 68px; height: 32px; background: var(--bg-card); color: var(--text-main);
+    border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+    padding: 0 7px; font-size: 0.82rem; font-family: var(--font-mono); text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s; -moz-appearance: textfield;
+  }
+  .sp-bp-input::-webkit-outer-spin-button, .sp-bp-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .sp-bp-input::placeholder { color: var(--text-muted); font-family: inherit; font-size: 0.76rem; }
+  .sp-bp-input:hover { border-color: var(--border-strong); }
+  .sp-bp-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .sp-bp-input.has-value { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); font-weight: 500; }
+  .bp-sep { color: var(--text-muted); font-size: 0.78rem; user-select: none; }
+  .sp-reset-btn {
+    cursor: pointer; color: var(--text-muted); width: 32px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: transparent; opacity: 0.4; flex-shrink: 0;
+  }
+  .sp-reset-btn.has-active { opacity: 1; color: var(--text-secondary); border-color: var(--border-strong); }
+  .sp-reset-btn:hover { opacity: 1; background: rgba(239, 68, 68, 0.12); color: #ef4444; border-color: rgba(239, 68, 68, 0.35); }
+  .sp-counter { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-bottom: 8px; }
+  .sp-group { margin-bottom: 1.25rem; }
+  .sp-group:last-child { margin-bottom: 0; }
+  .sp-divider { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; user-select: none; }
+  .sp-divider .divider-title { margin: 0; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); white-space: nowrap; }
+  .sp-divider .divider-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+  .sp-divider .divider-line { flex: 1; min-width: 24px; height: 1px; background: var(--border-subtle); }
+  .sp-divider .divider-count { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); background: var(--bg-sidebar); border: 1px solid var(--border-subtle); border-radius: 99px; padding: 0 6px; }
+  .sp-table-card { border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-card); overflow: hidden; }
+  .sp-table-card .empty-msg { text-align: center; padding: 2.5rem 1rem; color: var(--text-muted); font-size: 0.88rem; }
+  .sp-table-scroll { width: 100%; overflow-x: auto; }
+  .sp-table { width: 100%; border-collapse: separate; border-spacing: 0; margin: 0; font-size: 0.82rem; color: var(--text-main); }
+  .sp-table th {
+    background: var(--bg-sidebar); border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);
+    text-align: left; padding: 7px 10px; white-space: nowrap;
+  }
+  .sp-table th:first-child { padding-left: 15px; }
+  .sp-table th.th-center { text-align: center; }
+  .sp-table th.th-sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
+  .sp-table th.th-sortable:hover, .sp-table th.th-sortable.is-sorted { color: var(--accent); }
+  .sp-table th.th-sortable .sort-arrow { display: inline-block; font-size: 0.6rem; margin-left: 2px; vertical-align: middle; }
+  .sp-table td { padding: 7px 10px; vertical-align: middle; line-height: 1.35; border-bottom: 1px solid var(--border-subtle); transition: background-color 0.1s ease; }
+  .sp-table tbody tr:last-child td { border-bottom: none; }
+  .sp-row { cursor: pointer; }
+  .sp-row td:first-child { border-left: 3px solid var(--accent-border); padding-left: 12px; transition: background-color 0.1s ease, border-left-color 0.1s ease; }
+  .sp-row:hover td, .sp-row.is-open td { background: var(--bg-card-hover); }
+  .sp-row:hover td:first-child, .sp-row.is-open td:first-child { border-left-color: var(--accent); }
+  .col-name { min-width: 200px; }
+  .sp-name-wrap { display: flex; align-items: flex-start; gap: 6px; }
+  .sp-expand-btn {
+    background: transparent; border: 1px solid transparent; border-radius: 4px;
+    color: var(--text-muted); width: 20px; height: 20px; padding: 0; margin-top: 1px;
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; font-size: 0.72rem;
+    transition: color 0.12s, background-color 0.12s, border-color 0.12s;
+  }
+  .sp-expand-btn:hover { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+  .sp-name { display: inline-block; font-weight: 600; font-size: 0.85rem; color: var(--text-main); text-decoration: none; line-height: 1.25; }
+  .sp-row:hover .sp-name { color: var(--accent); }
+  .sp-orig { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: 0.65rem; color: var(--text-muted); }
+  .sp-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 2px; }
+  .sp-type-badge { font-family: var(--font-mono); font-size: 0.62rem; text-transform: uppercase; padding: 0 5px; border-radius: 4px; background: var(--bg-main); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+  .sp-type-badge--tracking { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+  .col-num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.78rem; color: var(--text-secondary); text-align: center; white-space: nowrap; }
+  .col-strong { color: var(--text-main); font-weight: 600; }
+  .col-calc { color: var(--accent); font-weight: 600; }
+  .col-damage { font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; color: var(--text-main); white-space: nowrap; }
+  .col-short, .col-special { font-size: 0.78rem; color: var(--text-secondary); }
+  .col-maneuver { white-space: nowrap; }
+  .maneuver-grade { display: block; font-weight: 500; font-size: 0.82rem; color: var(--text-main); }
+  .maneuver-sub { display: block; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-muted); }
+  .hp-main { font-weight: 600; color: var(--text-main); }
+  .hp-inc { color: var(--text-muted); font-size: 0.72rem; }
+  .col-bays { text-align: center; min-width: 72px; }
+  .bays-count { display: block; font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-main); }
+  .bays-note { display: block; margin-top: 2px; font-size: 0.68rem; line-height: 1.25; color: var(--text-muted); max-width: 150px; margin-left: auto; margin-right: auto; }
+  .col-mounts { min-width: 240px; font-size: 0.77rem; color: var(--text-secondary); }
+  .mount-line { line-height: 1.38; }
+  .mount-arc { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--text-main); }
+  .muted-dash { color: var(--text-muted); }
+  .sp-detail-row td { padding: 0; background: var(--bg-main); border-left: 3px solid var(--accent); }
+  .sp-detail-body { padding: 10px 16px 12px 38px; font-size: 0.82rem; line-height: 1.5; color: var(--text-secondary); }
+  .sp-detail-body p { margin: 0; }
+  .sp-detail-body a, .col-short a { color: var(--link-cond); text-decoration: none; border-bottom: 1px dashed var(--link-cond); }
+  .sp-detail-body a:hover, .col-short a:hover { color: var(--link-cond-hover); border-bottom-style: solid; }
+  html[data-system="sf1e"] .sp-table-card { box-shadow: var(--shadow-sm); }
+  html[data-system="sf1e"] .sp-table th, html[data-system="sf1e"] .sp-divider .divider-count { background: var(--bg-main); }
+  html[data-system="sf1e"] .sp-divider .divider-title { font-family: var(--font-serif); font-weight: 400; letter-spacing: 0.06em; }
+</style>

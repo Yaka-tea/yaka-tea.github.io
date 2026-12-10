@@ -1,0 +1,231 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { SIZE_META, type StarshipSize } from '../../../../data/sf1e/starships/frames';
+
+export async function getStaticPaths() {
+  const frames = await getCollection('sfStarshipFrames');
+  return frames.map((frame) => ({ params: { id: frame.id }, props: { frame } }));
+}
+
+const { frame } = Astro.props;
+const { data } = frame;
+const { Content } = await render(frame);
+
+const sizeMeta = SIZE_META[data.size as StarshipSize];
+const crewText = data.minCrew === data.maxCrew ? String(data.minCrew) : `${data.minCrew}–${data.maxCrew}`;
+const mounts = [
+  { label: 'Нос', value: data.mounts?.forward },
+  { label: 'Левый борт', value: data.mounts?.port },
+  { label: 'Правый борт', value: data.mounts?.starboard },
+  { label: 'Корма', value: data.mounts?.aft },
+  { label: 'Турель', value: data.mounts?.turret },
+].filter((m) => Boolean(m.value));
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Базовые корпуса">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="part-detail-header">
+        <div class="title-group">
+          <h1>{data.title}{data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}</h1>
+          {data.source && <span class="source-tag" title="Источник">{data.source}</span>}
+        </div>
+        <div class="meta-pills">
+          <a href="/sf1e/starships/frames" class="meta-pill meta-pill--link">← Все корпуса</a>
+          <span class="meta-pill meta-pill--accent">{data.size}</span>
+          <span class="meta-pill">{data.cost} ОП</span>
+        </div>
+      </header>
+      <div class="part-statblock">
+        <div class="part-stats-grid">
+          <div class="part-stat"><span class="part-label">Манёвренность</span><span class="part-val part-val--strong">{data.maneuverability} ({data.pilotingMod}, пов. {data.turn})</span></div>
+          <div class="part-stat"><span class="part-label">ПК</span><span class="part-val part-val--strong">{data.hp} (+{data.hpIncrement})</span></div>
+          <div class="part-stat"><span class="part-label">ПУ / КП</span><span class="part-val">{data.dt ?? '—'} / {data.ct}</span></div>
+          <div class="part-stat"><span class="part-label">Отсеки</span><span class="part-val">{data.expansionBays > 0 ? data.expansionBays : '—'}</span></div>
+          <div class="part-stat"><span class="part-label">Экипаж</span><span class="part-val">{crewText}</span></div>
+          {sizeMeta && (
+            <div class="part-stat"><span class="part-label">КБ / ЗЦ (размер)</span><span class="part-val">{sizeMeta.acTlMod} · {sizeMeta.length}</span></div>
+          )}
+        </div>
+        {(mounts.length > 0 || data.expansionNote) && (
+          <div class="part-block-section">
+            {data.expansionNote && <div class="part-line"><span class="part-line-label">Примечание к отсекам:</span> {data.expansionNote}</div>}
+            {mounts.map((m) => <div class="part-line"><span class="part-line-label">Крепления ({m.label}):</span> {m.value}</div>)}
+          </div>
+        )}
+      </div>
+      <section class="description"><Content /></section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .part-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .meta-pill--link {
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .meta-pill--link:hover {
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .part-statblock {
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+    margin-bottom: 1.15rem;
+  }
+
+  .part-stats-grid {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--bg-card);
+    margin: -1px 0 0 -1px;
+  }
+
+  .part-stat {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border-subtle);
+    min-width: 0;
+  }
+
+  .part-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .part-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .part-val--strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .part-block-section {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .part-line {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .part-line-label {
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .sw-prop-head {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-bottom: 2px;
+  }
+
+  .sw-prop-name {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+
+  .sw-prop-orig {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+  }
+
+  .sw-prop-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+</style>

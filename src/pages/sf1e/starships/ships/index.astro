@@ -1,0 +1,589 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import { SIZE_ORDER } from '../../../../data/sf1e/starships/frames';
+
+function stripMd(str?: string): string {
+  if (!str) return '';
+  return str
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .trim();
+}
+
+const rawShips = await getCollection('sfStarships');
+
+const shipsData = rawShips.map((s) => ({
+  id: s.id,
+  title: s.data.title,
+  originalTitle: s.data.originalTitle || '',
+  tier: s.data.tier,
+  size: s.data.size,
+  frame: stripMd(s.data.frame),
+  image: s.data.image || '',
+  source: s.data.source || '',
+}));
+
+const presentSizes = SIZE_ORDER.filter((size) => shipsData.some((s) => s.size === size));
+
+const allFrames = [...new Set(shipsData.map((s) => s.frame).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+
+const allSources = [...new Set(shipsData.map((s) => s.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Готовые звездолёты" system="sf1e" section="Звездолёты">
+  <div class="ships-wrapper">
+    <div class="ship-db-controls">
+      <input
+        type="text"
+        id="ship-search"
+        class="ship-search"
+        placeholder="Поиск звездолёта (RU / EN, корпус)..."
+        autocomplete="off"
+      />
+
+      {presentSizes.length > 1 && (
+        <select id="ship-size-filter" class="ship-select">
+          <option value="">Все размеры</option>
+          {presentSizes.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      {allFrames.length > 1 && (
+        <select id="ship-frame-filter" class="ship-select">
+          <option value="">Все корпуса</option>
+          {allFrames.map((f) => <option value={f}>{f}</option>)}
+        </select>
+      )}
+
+      {allSources.length > 1 && (
+        <select id="ship-source-filter" class="ship-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <div class="ship-tier-range" title="Фильтр по рангу звездолёта">
+        <input
+          type="number"
+          id="ship-tier-min"
+          class="ship-tier-input"
+          placeholder="Ранг от"
+          min="0"
+          max="20"
+          step="any"
+        />
+        <span class="tier-sep">—</span>
+        <input
+          type="number"
+          id="ship-tier-max"
+          class="ship-tier-input"
+          placeholder="до"
+          min="0"
+          max="20"
+          step="any"
+        />
+      </div>
+
+      <select class="ship-select ship-sort" id="ship-sort" aria-label="Сортировка">
+        <option value="tier-asc">Ранг: по возрастанию</option>
+        <option value="tier-desc">Ранг: по убыванию</option>
+        <option value="name-asc">Название: А → Я</option>
+      </select>
+
+      <button type="button" id="ship-reset" class="ship-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="ship-counter" id="ship-counter"></div>
+    <div class="ship-db-grid" id="ship-grid"></div>
+  </div>
+
+  <script type="application/json" id="ships-data" set:html={JSON.stringify(shipsData)} />
+
+  <script>
+    const allShips = JSON.parse(document.getElementById('ships-data')?.textContent || '[]');
+
+    const grid = document.getElementById('ship-grid')!;
+    const counter = document.getElementById('ship-counter')!;
+    const searchInput = document.getElementById('ship-search') as HTMLInputElement;
+    const sizeFilter = document.getElementById('ship-size-filter') as HTMLSelectElement | null;
+    const frameFilter = document.getElementById('ship-frame-filter') as HTMLSelectElement | null;
+    const sourceFilter = document.getElementById('ship-source-filter') as HTMLSelectElement | null;
+    const tierMinInput = document.getElementById('ship-tier-min') as HTMLInputElement;
+    const tierMaxInput = document.getElementById('ship-tier-max') as HTMLInputElement;
+    const sortSelect = document.getElementById('ship-sort') as HTMLSelectElement;
+    const resetBtn = document.getElementById('ship-reset')!;
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseTier(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      const s = String(val ?? '').trim();
+      if (s.includes('/')) {
+        const [num, den] = s.split('/').map(Number);
+        if (Number.isFinite(num) && Number.isFinite(den) && den !== 0) return num / den;
+      }
+      const n = Number(s);
+      return Number.isFinite(n) ? n : -1;
+    }
+
+    function renderCard(s: any): string {
+      const safeTitle = escapeHtml(s.title);
+      const safeOrig = escapeHtml(s.originalTitle);
+      const tooltip = safeOrig ? `${safeTitle} (${safeOrig})` : safeTitle;
+      const safeSource = escapeHtml(s.source);
+
+      const imageHtml = s.image
+        ? `<div class="ship-image"><img src="${escapeHtml(s.image)}" alt="${safeTitle}" loading="lazy" /></div>`
+        : `<div class="ship-image placeholder"><span>Нет фото</span></div>`;
+
+      const badges = [s.size, s.frame]
+        .filter(Boolean)
+        .map((val) => `<span class="ship-stat-badge">${escapeHtml(val)}</span>`)
+        .join('');
+
+      return `
+        <a href="/sf1e/starships/ships/${encodeURIComponent(s.id)}" class="ship-card">
+          ${imageHtml}
+          <div class="ship-info">
+            <div class="ship-header">
+              <span class="ship-name" title="${tooltip}">${safeTitle}</span>
+              <span class="ship-badge" title="Ранг звездолёта">Ранг ${escapeHtml(String(s.tier))}</span>
+            </div>
+            ${safeSource ? `<span class="ship-source" title="${safeSource}">${safeSource}</span>` : ''}
+            ${badges ? `<div class="ship-stats">${badges}</div>` : ''}
+          </div>
+        </a>
+      `;
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selSize = sizeFilter?.value || '';
+      const selFrame = frameFilter?.value || '';
+      const selSource = sourceFilter?.value || '';
+      const minTier = tierMinInput.value !== '' ? Number(tierMinInput.value) : null;
+      const maxTier = tierMaxInput.value !== '' ? Number(tierMaxInput.value) : null;
+      const sortMode = sortSelect.value;
+
+      sizeFilter?.classList.toggle('has-value', Boolean(selSize));
+      frameFilter?.classList.toggle('has-value', Boolean(selFrame));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      tierMinInput.classList.toggle('has-value', minTier !== null);
+      tierMaxInput.classList.toggle('has-value', maxTier !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selSize || selFrame || selSource || minTier !== null || maxTier !== null)
+      );
+
+      const filtered = allShips.filter((s: any) => {
+        const matchQ =
+          !q ||
+          normalizeText(s.title).includes(q) ||
+          normalizeText(s.originalTitle).includes(q) ||
+          normalizeText(s.frame).includes(q) ||
+          normalizeText(s.size).includes(q);
+        const matchSize = !selSize || s.size === selSize;
+        const matchFrame = !selFrame || s.frame === selFrame;
+        const matchSource = !selSource || s.source === selSource;
+
+        let matchTier = true;
+        if (minTier !== null || maxTier !== null) {
+          const t = parseTier(s.tier);
+          if (t < 0) {
+            matchTier = false;
+          } else {
+            if (minTier !== null && t < minTier) matchTier = false;
+            if (maxTier !== null && t > maxTier) matchTier = false;
+          }
+        }
+
+        return matchQ && matchSize && matchFrame && matchSource && matchTier;
+      });
+
+      filtered.sort((a: any, b: any) => {
+        const tA = parseTier(a.tier);
+        const tB = parseTier(b.tier);
+        if (sortMode === 'tier-asc') {
+          return tA !== tB ? tA - tB : a.title.localeCompare(b.title, 'ru');
+        }
+        if (sortMode === 'tier-desc') {
+          return tA !== tB ? tB - tA : a.title.localeCompare(b.title, 'ru');
+        }
+        return a.title.localeCompare(b.title, 'ru');
+      });
+
+      counter.textContent =
+        filtered.length === allShips.length
+          ? `Всего: ${allShips.length}`
+          : `Найдено: ${filtered.length} из ${allShips.length}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="empty-msg">По заданным фильтрам звездолёты не найдены</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map(renderCard).join('');
+    }
+
+    searchInput.addEventListener('input', render);
+    sizeFilter?.addEventListener('change', render);
+    frameFilter?.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    tierMinInput.addEventListener('input', render);
+    tierMaxInput.addEventListener('input', render);
+    sortSelect.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      if (sizeFilter) sizeFilter.value = '';
+      if (frameFilter) frameFilter.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      tierMinInput.value = '';
+      tierMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .ships-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .ship-db-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .ship-search,
+  .ship-select,
+  .ship-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .ship-search {
+    flex: 2 1 190px;
+    min-width: 180px;
+  }
+  .ship-search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .ship-select {
+    flex: 1 1 130px;
+    min-width: 125px;
+    cursor: pointer;
+  }
+
+  .ship-sort {
+    flex: 0 1 175px;
+  }
+
+  .ship-search:hover,
+  .ship-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .ship-search:focus,
+  .ship-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .ship-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .ship-tier-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .ship-tier-input {
+    width: 70px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .ship-tier-input::-webkit-outer-spin-button,
+  .ship-tier-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .ship-tier-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+  }
+
+  .ship-tier-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .ship-tier-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .ship-tier-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .tier-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .ship-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .ship-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .ship-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .ship-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  /* === СЕТКА 1 в 1 С РАСАМИ И ТЕМАМИ (3 в ряд на десктопе) === */
+  .ship-db-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 8px;
+  }
+
+  .ship-db-grid .empty-msg {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .ship-card {
+    display: flex;
+    align-items: stretch;
+    height: 88px;
+    padding-right: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--text-main);
+    overflow: hidden;
+    transition: border-color 0.12s, background-color 0.12s, box-shadow 0.12s;
+  }
+
+  .ship-card:hover {
+    background: var(--bg-card-hover);
+    border-color: var(--border-strong);
+    border-left-color: var(--accent);
+  }
+
+  .ship-image {
+    width: 86px;
+    height: 100%;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background: var(--bg-sidebar);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ship-image img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.2s ease;
+  }
+
+  .ship-card:hover .ship-image img {
+    transform: scale(1.05);
+  }
+
+  .ship-image.placeholder {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .ship-info {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding: 5px 0;
+  }
+
+  .ship-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ship-name {
+    font-weight: 600;
+    font-size: 0.94rem;
+    color: var(--text-main);
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ship-card:hover .ship-name {
+    color: var(--accent);
+  }
+
+  .ship-badge {
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.15;
+    white-space: nowrap;
+  }
+
+  .ship-source {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ship-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+  }
+
+  .ship-stat-badge {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 3px;
+    line-height: 1.1;
+    white-space: nowrap;
+    background: var(--bg-sidebar);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-subtle);
+  }
+
+  html[data-system="sf1e"] .ship-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .ship-image,
+  html[data-system="sf1e"] .ship-stat-badge {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .ship-badge {
+    background: var(--accent-bg);
+    color: var(--accent);
+    border-color: var(--accent-border);
+    border-radius: 6px;
+  }
+
+  html[data-system="sf1e"] .ship-stat-badge {
+    border-radius: 6px;
+  }
+</style>

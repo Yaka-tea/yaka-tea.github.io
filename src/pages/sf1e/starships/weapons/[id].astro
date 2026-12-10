@@ -1,0 +1,243 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const weapons = await getCollection('sfStarshipWeapons');
+  return weapons.map((weapon) => ({ params: { id: weapon.id }, props: { weapon } }));
+}
+
+const WEAPON_PROPERTIES = [
+  { name: 'Боезапас', originalName: 'Limited Fire', description: 'Оружие может выстрелить только указанное количество раз за одно столкновение, после чего ему требуется 10 минут вне боя звездолётов для перезарядки.' },
+  { name: 'Вихрь', originalName: 'Vortex', description: 'При попадании уменьшает скорость цели вдвое и снижает её манёвренность на одну ступень на 1d4 раунда. Работающие щиты блокируют урон, но пилот цели должен пройти проверку Пилотирования (СЛ = 15 + 1,5 × ранг цели), иначе щиты в этом секторе полностью истощаются.' },
+  { name: 'Квантовое', originalName: 'Quantum', description: 'После запуска снаряда стрелок может один раз перебросить проваленную проверку стрельбы для этого оружия. Встречается только у самонаводящегося оружия.' },
+  { name: 'Линия', originalName: 'Line', description: 'Одна проверка стрельбы сравнивается с КБ всех кораблей на линии длиной в шаг дальности оружия. Урон бросается один раз и применяется от ближайшей цели к дальней; если Порог урона цели полностью поглощает урон, луч останавливается.' },
+  { name: 'Облучение', originalName: 'Irradiate', description: 'Проникает сквозь щиты и корпус: живые существа на поражённом корабле подвергаются воздействию радиации указанного в скобках уровня в течение 1d4 раундов боя звездолётов.' },
+  { name: 'Притягивающий луч', originalName: 'Tractor Beam', description: 'Помимо урона не даёт цели двигаться как обычно: стрелок может притягивать/отталкивать её на 2 гекса за раунд или удерживать на месте. Пилот цели может вырваться проверкой Пилотирования (СЛ = 15 + 1,5 × ранг стреляющего). Действует только на корабли своего размера или меньше.' },
+  { name: 'ПРО', originalName: 'Point', description: 'Всегда ближняя дальность (не стреляет дальше 1-го шага). Когда самонаводящийся снаряд поражает сектор с орудием ПРО, стрелок может раз в раунд совершить свободную проверку стрельбы с указанным в скобках бонусом против СЛ 10 + скорость снаряда, чтобы уничтожить его.' },
+  { name: 'Разрывающее', originalName: 'Ripper', description: 'Всегда ближняя дальность. Наносит огромный урон корпусу, но весь урон по работающим щитам уменьшается вдвое.' },
+  { name: 'Решётка', originalName: 'Array', description: 'Занимает 2 оружейных крепления. Ведёт огонь по всем целям в секторе (включая союзников) с отдельными проверками стрельбы со штрафом −4 и одним общим броском урона.' },
+  { name: 'Широкий сектор', originalName: 'Broad Arc', description: 'Может вести огонь по одной цели в секторе, смежном с тем, где установлено орудие, со штрафом −2.' },
+  { name: 'ЭМИ', originalName: 'EMP', description: 'Не наносит урона корпусу и блокируется работающими щитами. При попадании накладывает состояние «сбой» на 1 случайную систему на 1d4 раунда (или усиливает текущее повреждение на 1 ступень). При критическом повреждении поражает 2 случайные системы.' },
+];
+
+const normalize = (s: string) => s.toLowerCase().replace(/ё/g, 'е').trim();
+const { weapon } = Astro.props;
+const { data } = weapon;
+const { Content } = await render(weapon);
+
+const specialParts = (data.special || '').split(',').map(normalize).filter((p) => p && p !== '—');
+const matchedProps = WEAPON_PROPERTIES.filter((prop) => specialParts.some((part) => part.startsWith(normalize(prop.name))));
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Вооружение звездолётов">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="part-detail-header">
+        <div class="title-group">
+          <h1>{data.title}{data.originalTitle && <span class="original-title"> ({data.originalTitle})</span>}</h1>
+          {data.source && <span class="source-tag" title="Источник">{data.source}</span>}
+        </div>
+        <div class="meta-pills">
+          <a href="/sf1e/starships/weapons" class="meta-pill meta-pill--link">← Всё вооружение</a>
+          <span class="meta-pill meta-pill--accent">{data.weaponClass}</span>
+          <span class="meta-pill">{data.type}</span>
+          <span class="meta-pill">{data.cost} ОП</span>
+        </div>
+      </header>
+      <div class="part-statblock">
+        <div class="part-stats-grid">
+          <div class="part-stat"><span class="part-label">Дальность</span><span class="part-val part-val--strong">{data.range}</span></div>
+          {data.speed !== null && data.speed !== undefined && (
+            <div class="part-stat"><span class="part-label">Скорость (гексы)</span><span class="part-val part-val--strong">{data.speed}</span></div>
+          )}
+          <div class="part-stat"><span class="part-label">Урон</span><span class="part-val part-val--strong">{data.damage}</span></div>
+          <div class="part-stat"><span class="part-label">Потребление (ЕЭ)</span><span class="part-val">{data.pcu}</span></div>
+          <div class="part-stat"><span class="part-label">Стоимость (ОП)</span><span class="part-val part-val--strong">{data.cost}</span></div>
+          <div class="part-stat"><span class="part-label">Особые свойства</span><span class="part-val">{data.special}</span></div>
+        </div>
+        {matchedProps.length > 0 && (
+          <div class="part-block-section">
+            {matchedProps.map((prop) => (
+              <div class="sw-prop-item">
+                <div class="sw-prop-head"><span class="sw-prop-name">{prop.name}</span> <span class="sw-prop-orig">({prop.originalName})</span></div>
+                <p class="sw-prop-desc">{prop.description}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <section class="description"><Content /></section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .part-detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-family: var(--font-sans);
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .meta-pill {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 1px 8px;
+    border-radius: 6px;
+    text-decoration: none;
+  }
+
+  .meta-pill--link {
+    transition: border-color 0.12s, color 0.12s;
+  }
+  .meta-pill--link:hover {
+    color: var(--accent);
+    border-color: var(--accent-border);
+  }
+
+  .meta-pill--accent {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    font-weight: 600;
+  }
+
+  .part-statblock {
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+    margin-bottom: 1.15rem;
+  }
+
+  .part-stats-grid {
+    display: flex;
+    flex-wrap: wrap;
+    background: var(--bg-card);
+    margin: -1px 0 0 -1px;
+  }
+
+  .part-stat {
+    flex: 1 1 160px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    background: var(--bg-card);
+    border-top: 1px solid var(--border-subtle);
+    border-left: 1px solid var(--border-subtle);
+    min-width: 0;
+  }
+
+  .part-label {
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+
+  .part-val {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .part-val--strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .part-block-section {
+    padding: 10px 12px;
+    border-top: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .part-line {
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  .part-line-label {
+    font-weight: 600;
+    color: var(--text-main);
+  }
+
+  .sw-prop-head {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-bottom: 2px;
+  }
+
+  .sw-prop-name {
+    font-weight: 700;
+    font-size: 0.8rem;
+    color: var(--accent);
+  }
+
+  .sw-prop-orig {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+  }
+
+  .sw-prop-desc {
+    margin: 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+</style>

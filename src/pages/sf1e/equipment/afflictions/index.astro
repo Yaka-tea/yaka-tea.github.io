@@ -1,0 +1,762 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawAfflictions = await getCollection('sfAfflictions');
+
+const TYPE_ORDER = ['Проклятие', 'Болезнь', 'Яд', 'Наркотик'];
+
+const TYPE_LABELS: Record<string, string> = {
+  'Проклятие': 'Проклятия',
+  'Болезнь': 'Болезни',
+  'Яд': 'Яды',
+  'Наркотик': 'Наркотики',
+};
+
+const VECTOR_OPTIONS = [
+  { value: 'контакт', label: 'Контактный' },
+  { value: 'ранен', label: 'Через ранение' },
+  { value: 'вдыхаем', label: 'Вдыхаемый' },
+  { value: 'проглатыва', label: 'Проглатываемый' },
+];
+
+const afflictionsData = rawAfflictions.map((a) => ({
+  id: a.id,
+  title: a.data.title,
+  originalTitle: a.data.originalTitle || '',
+  type: a.data.type,
+  vector: a.data.vector || '',
+  save: a.data.save || '—',
+  dc: a.data.dc ?? null,
+  track: a.data.track || '',
+  onset: a.data.onset || '',
+  frequency: a.data.frequency || '',
+  addiction: a.data.addiction || '',
+  cure: a.data.cure || '',
+  shortEffect: a.data.shortEffect || '',
+  source: a.data.source || '',
+}));
+
+const presentTypes = [
+  ...TYPE_ORDER.filter((t) => afflictionsData.some((a) => a.type === t)),
+  ...[...new Set(afflictionsData.map((a) => a.type))].filter((t) => !TYPE_ORDER.includes(t)),
+];
+
+const allSources = [...new Set(afflictionsData.map((a) => a.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Недуги" system="sf1e" section="Правила">
+  <div class="afflictions-wrapper">
+    <div class="affliction-controls">
+      <input
+        type="text"
+        id="affliction-search"
+        class="affliction-input"
+        placeholder="Поиск по названию, шкале, эффекту..."
+        autocomplete="off"
+      />
+
+      <select id="affliction-type-filter" class="affliction-select">
+        <option value="">Все типы</option>
+        {presentTypes.map((t) => <option value={t}>{TYPE_LABELS[t] || t}</option>)}
+      </select>
+
+      <select id="affliction-vector-filter" class="affliction-select">
+        <option value="">Все способы</option>
+        {VECTOR_OPTIONS.map((v) => <option value={v.value}>{v.label}</option>)}
+      </select>
+
+      <select id="affliction-source-filter" class="affliction-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <div class="affliction-dc-range" title="Фильтр по СЛ испытания">
+        <input
+          type="number"
+          id="affliction-dc-min"
+          class="affliction-dc-input"
+          placeholder="СЛ от"
+          min="1"
+          max="40"
+        />
+        <span class="dc-sep">—</span>
+        <input
+          type="number"
+          id="affliction-dc-max"
+          class="affliction-dc-input"
+          placeholder="до"
+          min="1"
+          max="40"
+        />
+      </div>
+
+      <button type="button" id="affliction-reset" class="affliction-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="affliction-counter" id="affliction-counter"></div>
+    <div id="afflictions-container"></div>
+  </div>
+
+  <script type="application/json" id="afflictions-data" set:html={JSON.stringify(afflictionsData)} />
+  <script type="application/json" id="afflictions-type-order" set:html={JSON.stringify(TYPE_ORDER)} />
+  <script type="application/json" id="afflictions-type-labels" set:html={JSON.stringify(TYPE_LABELS)} />
+
+  <script>
+    const allAfflictions = JSON.parse(document.getElementById('afflictions-data')?.textContent || '[]');
+    const typeOrder: string[] = JSON.parse(document.getElementById('afflictions-type-order')?.textContent || '[]');
+    const typeLabels: Record<string, string> = JSON.parse(
+      document.getElementById('afflictions-type-labels')?.textContent || '{}'
+    );
+
+    const container = document.getElementById('afflictions-container')!;
+    const counter = document.getElementById('affliction-counter')!;
+    const searchInput = document.getElementById('affliction-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('affliction-type-filter') as HTMLSelectElement;
+    const vectorFilter = document.getElementById('affliction-vector-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('affliction-source-filter') as HTMLSelectElement;
+    const dcMinInput = document.getElementById('affliction-dc-min') as HTMLInputElement;
+    const dcMaxInput = document.getElementById('affliction-dc-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('affliction-reset')!;
+
+    let sortField: 'title' | 'dc' = 'title';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      const s = str === undefined || str === null || str === '' ? '—' : String(str);
+      return s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function formatInline(str: unknown): string {
+      const val = str ? String(str) : '—';
+      return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
+    function extractDc(item: any): number {
+      if (typeof item.dc === 'number' && Number.isFinite(item.dc)) return item.dc;
+      const match = String(item.save || '').match(/(?:СЛ|DC)\s*(\d+)/i);
+      return match ? Number(match[1]) : -1;
+    }
+
+    function buildUrl(id: string): string {
+      const encoded = id
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/');
+      return `/sf1e/equipment/afflictions/${encoded}`;
+    }
+
+    function buildTableHeader(typeKey: string, titleArrow: string, dcArrow: string): string {
+      const nameTh = `
+        <th class="th-sortable ${sortField === 'title' ? 'is-sorted' : ''}" data-sort="title" title="Сортировать по названию">
+          Название <span class="sort-arrow">${titleArrow}</span>
+        </th>
+      `;
+      const saveTh = `
+        <th class="th-center th-sortable ${sortField === 'dc' ? 'is-sorted' : ''}" data-sort="dc" title="Сортировать по СЛ испытания">
+          Испытание <span class="sort-arrow">${dcArrow}</span>
+        </th>
+      `;
+
+      if (typeKey === 'Проклятие') {
+        return `<tr>${nameTh}${saveTh}<th>Эффект</th></tr>`;
+      }
+      if (typeKey === 'Болезнь') {
+        return `<tr>${nameTh}${saveTh}<th class="th-center">Шкала</th><th class="th-center">Частота</th><th class="th-center">Излечение</th></tr>`;
+      }
+      if (typeKey === 'Наркотик') {
+        return `<tr>${nameTh}${saveTh}<th class="th-center">Зависимость</th><th class="th-center">Шкала</th><th>Эффект</th></tr>`;
+      }
+      // Яд и любые прочие типы
+      return `<tr>${nameTh}${saveTh}<th class="th-center">Шкала</th><th class="th-center">Задержка</th><th class="th-center">Частота</th><th class="th-center">Излечение</th></tr>`;
+    }
+
+    function buildRow(typeKey: string, a: any): string {
+      const url = buildUrl(a.id);
+      const nameCell = `
+        <td class="col-name">
+          <a href="${url}" class="affliction-name-link">${escapeHtml(a.title)}</a>
+          ${a.vector ? `<span class="affliction-sub">${escapeHtml(a.vector)}</span>` : ''}
+        </td>
+      `;
+      const saveCell = `<td class="col-num">${escapeHtml(a.save)}</td>`;
+
+      if (typeKey === 'Проклятие') {
+        return `
+          <tr data-href="${url}" class="affliction-row">
+            ${nameCell}
+            ${saveCell}
+            <td class="col-text">${formatInline(a.shortEffect)}</td>
+          </tr>
+        `;
+      }
+      if (typeKey === 'Болезнь') {
+        return `
+          <tr data-href="${url}" class="affliction-row">
+            ${nameCell}
+            ${saveCell}
+            <td class="col-track">${escapeHtml(a.track)}</td>
+            <td class="col-num">${escapeHtml(a.frequency)}</td>
+            <td class="col-num">${escapeHtml(a.cure)}</td>
+          </tr>
+        `;
+      }
+      if (typeKey === 'Наркотик') {
+        return `
+          <tr data-href="${url}" class="affliction-row">
+            ${nameCell}
+            ${saveCell}
+            <td class="col-num">${escapeHtml(a.addiction)}</td>
+            <td class="col-track">${escapeHtml(a.track)}</td>
+            <td class="col-text">${formatInline(a.shortEffect)}</td>
+          </tr>
+        `;
+      }
+      return `
+        <tr data-href="${url}" class="affliction-row">
+          ${nameCell}
+          ${saveCell}
+          <td class="col-track">${escapeHtml(a.track)}</td>
+          <td class="col-num">${escapeHtml(a.onset)}</td>
+          <td class="col-num">${escapeHtml(a.frequency)}</td>
+          <td class="col-num">${escapeHtml(a.cure)}</td>
+        </tr>
+      `;
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selType = typeFilter.value;
+      const selVector = vectorFilter.value;
+      const selSource = sourceFilter.value;
+      const minDc = dcMinInput.value !== '' ? Number(dcMinInput.value) : null;
+      const maxDc = dcMaxInput.value !== '' ? Number(dcMaxInput.value) : null;
+
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      vectorFilter.classList.toggle('has-value', Boolean(selVector));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      dcMinInput.classList.toggle('has-value', minDc !== null);
+      dcMaxInput.classList.toggle('has-value', maxDc !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selType || selVector || selSource || minDc !== null || maxDc !== null)
+      );
+
+      const filtered = allAfflictions.filter((a: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(a.title).includes(q) ||
+          normalizeText(a.originalTitle).includes(q) ||
+          normalizeText(a.type).includes(q) ||
+          normalizeText(a.vector).includes(q) ||
+          normalizeText(a.save).includes(q) ||
+          normalizeText(a.track).includes(q) ||
+          normalizeText(a.addiction).includes(q) ||
+          normalizeText(a.shortEffect).includes(q);
+
+        const matchType = !selType || a.type === selType;
+        const matchVector = !selVector || normalizeText(a.vector).includes(selVector);
+        const matchSource = !selSource || a.source === selSource;
+
+        let matchDc = true;
+        if (minDc !== null || maxDc !== null) {
+          const itemDc = extractDc(a);
+          if (itemDc < 0) {
+            matchDc = false;
+          } else {
+            if (minDc !== null && itemDc < minDc) matchDc = false;
+            if (maxDc !== null && itemDc > maxDc) matchDc = false;
+          }
+        }
+
+        return matchSearch && matchType && matchVector && matchSource && matchDc;
+      });
+
+      counter.textContent =
+        filtered.length === allAfflictions.length
+          ? `Всего: ${allAfflictions.length}`
+          : `Найдено: ${filtered.length} из ${allAfflictions.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="affliction-table-card"><div class="empty-msg">По заданным фильтрам недуги не найдены</div></div>';
+        return;
+      }
+
+      const grouped = new Map<string, any[]>();
+      for (const a of filtered) {
+        if (!grouped.has(a.type)) grouped.set(a.type, []);
+        grouped.get(a.type)!.push(a);
+      }
+
+      const orderedTypes = [
+        ...typeOrder.filter((t) => grouped.has(t)),
+        ...[...grouped.keys()].filter((t) => !typeOrder.includes(t)),
+      ];
+
+      const titleArrow = sortField === 'title' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const dcArrow = sortField === 'dc' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      let html = '';
+      for (const typeKey of orderedTypes) {
+        const items = grouped.get(typeKey)!;
+        const sectionTitle = typeLabels[typeKey] || typeKey;
+
+        items.sort((a, b) => {
+          if (sortField === 'dc') {
+            const dcA = extractDc(a);
+            const dcB = extractDc(b);
+            if (dcA !== dcB) return sortDir === 'asc' ? dcA - dcB : dcB - dcA;
+          }
+          const cmp = a.title.localeCompare(b.title, 'ru');
+          return sortField === 'title' && sortDir === 'desc' ? -cmp : cmp;
+        });
+
+        const rowsHtml = items.map((a) => buildRow(typeKey, a)).join('');
+
+        html += `
+          <section class="affliction-group">
+            <div class="affliction-divider">
+              <h2 class="divider-title">${escapeHtml(sectionTitle)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="affliction-table-card">
+              <div class="affliction-table-scroll">
+                <table class="affliction-table">
+                  <thead>${buildTableHeader(typeKey, titleArrow, dcArrow)}</thead>
+                  <tbody>${rowsHtml}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    vectorFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+    dcMinInput.addEventListener('input', render);
+    dcMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      typeFilter.value = '';
+      vectorFilter.value = '';
+      sourceFilter.value = '';
+      dcMinInput.value = '';
+      dcMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'title' | 'dc';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.affliction-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .afflictions-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .affliction-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .affliction-input,
+  .affliction-select,
+  .affliction-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .affliction-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .affliction-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .affliction-select {
+    flex: 1;
+    min-width: 135px;
+    cursor: pointer;
+  }
+
+  .affliction-input:hover,
+  .affliction-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .affliction-input:focus,
+  .affliction-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .affliction-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .affliction-dc-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .affliction-dc-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .affliction-dc-input::-webkit-outer-spin-button,
+  .affliction-dc-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .affliction-dc-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .affliction-dc-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .affliction-dc-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .affliction-dc-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .dc-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .affliction-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .affliction-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .affliction-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .affliction-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .affliction-group {
+    margin-bottom: 1.25rem;
+  }
+  .affliction-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .affliction-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .affliction-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .affliction-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .affliction-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .affliction-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .affliction-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .affliction-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .affliction-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .affliction-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .affliction-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .affliction-table th.th-center {
+    text-align: center;
+  }
+
+  .affliction-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .affliction-table th.th-sortable:hover,
+  .affliction-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .affliction-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .affliction-row {
+    cursor: pointer;
+  }
+
+  .affliction-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .affliction-row:last-child td {
+    border-bottom: none;
+  }
+
+  .affliction-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .affliction-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .affliction-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 190px;
+  }
+
+  .affliction-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .affliction-row:hover .affliction-name-link {
+    color: var(--accent);
+  }
+
+  .affliction-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-track {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-text {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .affliction-table .col-text a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .affliction-table .col-text a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
+  }
+
+  html[data-system="sf1e"] .affliction-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .affliction-table th,
+  html[data-system="sf1e"] .affliction-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .affliction-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

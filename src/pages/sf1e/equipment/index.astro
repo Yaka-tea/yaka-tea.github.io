@@ -6,60 +6,77 @@ const sections = [
     title: 'Оружие',
     desc: 'Ближнее, стрелковое, тяжёлое, снайперское, гранаты и боеприпасы',
     href: '/sf1e/equipment/weapons',
+    icon: '/icons/sf1e/equipment/weapon.svg',
     ready: true,
   },
   {
     title: 'Боеприпасы',
     desc: 'Батареи, патроны, стрелы, мини-ракеты и топливные баки',
     href: '/sf1e/equipment/ammunition',
+    icon: '/icons/sf1e/equipment/ammunition.svg',
     ready: true,
   },
   {
     title: 'Кристаллы солариана',
     desc: 'Кристаллы для усиления солнечного оружия соларианов',
     href: '/sf1e/equipment/solarian-crystals',
+    icon: '/icons/sf1e/equipment/crystal.svg',
     ready: true,
   },
   {
     title: 'Слияния',
     desc: 'Магические и техномагические модификации оружия',
     href: '/sf1e/equipment/fusions',
+    icon: '/icons/sf1e/equipment/fusion.svg',
     ready: true,
   },
   {
     title: 'Броня',
     desc: 'Лёгкая, тяжёлая и силовая броня',
     href: '/sf1e/equipment/armor',
+    icon: '/icons/sf1e/equipment/armor.svg',
     ready: true,
   },
   {
     title: 'Улучшения брони',
     desc: 'Модули, устанавливаемые в слоты брони',
     href: '/sf1e/equipment/armor-upgrades',
+    icon: '/icons/sf1e/equipment/upgrade.svg',
     ready: true,
   },  
   {
     title: 'Аугментации',
     desc: 'Кибернетика, биотех, личные улучшения и некрографты',
     href: '/sf1e/equipment/augmentations',
+    icon: '/icons/sf1e/equipment/augmentation.svg',
     ready: true,
   },
   {
     title: 'Предметы',
     desc: 'Технологическое, магическое и гибридное снаряжение',
     href: '/sf1e/equipment/items',
+    icon: '/icons/sf1e/equipment/item.svg',
+    ready: true,
+  },
+  {
+    title: 'Недуги',
+    desc: 'Проклятия, болезни наркотики и яды',
+    href: '/sf1e/equipment/afflictions',
+    icon: '/icons/sf1e/equipment/affliction.svg',
     ready: true,
   },
   {
     title: 'Транспорт',
     desc: 'Наземная, водная и воздушная техника',
     href: '/sf1e/equipment/vehicles',
+    icon: '/icons/sf1e/equipment/vehicle.svg', // путь к вашему .svg
     ready: true,
   },
-    {
+  {
     title: 'Компьютеры',
     desc: 'Тиры компьютерных систем, модули, улучшения и контрмеры',
     href: '/sf1e/equipment/computers',
+    icon: '/icons/sf1e/computers.svg', // путь к вашему .svg
     ready: false,
   },
 ];
@@ -70,13 +87,31 @@ const sections = [
     {sections.map((s) =>
       s.ready ? (
         <a href={s.href} class="equip-card">
-          <h2 class="equip-title">{s.title}</h2>
+          <h2 class="equip-title">
+            {s.icon && (
+              <span
+                class="equip-icon"
+                style={`--equip-icon: url('${s.icon}');`}
+                aria-hidden="true"
+              />
+            )}
+            {s.title}
+          </h2>
           <p class="equip-desc">{s.desc}</p>
         </a>
       ) : (
         <div class="equip-card disabled" title="Раздел в разработке">
           <div class="equip-head">
-            <h2 class="equip-title">{s.title}</h2>
+            <h2 class="equip-title">
+              {s.icon && (
+                <span
+                  class="equip-icon"
+                  style={`--equip-icon: url('${s.icon}');`}
+                  aria-hidden="true"
+                />
+              )}
+              {s.title}
+            </h2>
             <span class="equip-badge">Скоро</span>
           </div>
           <p class="equip-desc">{s.desc}</p>
@@ -127,9 +162,28 @@ const sections = [
   }
 
   .equip-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
     margin: 0;
     font-size: 1.05rem;
     color: var(--text-main);
+  }
+
+  .equip-icon {
+    display: inline-block;
+    width: 1.3em;
+    height: 1.3em;
+    flex-shrink: 0;
+    background-color: #000;
+    -webkit-mask-image: var(--equip-icon);
+    mask-image: var(--equip-icon);
+    -webkit-mask-size: contain;
+    mask-size: contain;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    mask-position: center;
   }
 
   a.equip-card:hover .equip-title {

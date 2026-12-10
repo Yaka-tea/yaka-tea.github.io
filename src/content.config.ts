@@ -511,15 +511,255 @@ const sfVehicles = defineCollection({
   }),
 });
 
+const sfAfflictions = defineCollection({
+    loader: glob({ pattern: '**/*.md', base: './src/content/sf1e/equipment/afflictions' }),
+    schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    type: z.enum(['Проклятие', 'Болезнь', 'Яд', 'Наркотик']),
+    vector: z.string().optional(),       // "Контактный", "Раневой", "Пищевой или вдыхаемый"
+    save: z.string().default('—'),       // "Стойкость СЛ 17", "Воля СЛ 20", "См. препарат"
+    dc: z.number().optional(),           // Необязательно: парсится из save автоматически, нужно только для нестандартных строк
+    track: z.string().optional(),        // "Физическая", "Выносливость (особая)", "Ловкость и Мудрость"
+    onset: z.string().optional(),        // "1 минута", "10 минут"
+    frequency: z.string().optional(),    // "1/день", "1/раунд (6 раундов)"
+    addiction: z.string().optional(),    // Только для наркотиков: "Воля СЛ 18 (ментальная и физическая)"
+    cure: z.string().optional(),         // "2 последовательных испытания", "1 испытание"
+    shortEffect: z.string().optional(),  // Краткий эффект для таблицы (для проклятий и наркотиков)
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
 const sfStarships = defineCollection({
-  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/starships" }),
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/ships' }),
   schema: z.object({
     title: z.string(),
     originalTitle: z.string().optional(),
-    tier: z.union([z.number(), z.string()]).optional(),
-    frame: z.string().optional(),                       
-    size: z.string().optional(),
-    source: z.string().default('Основная книга правил'),
+    tier: z.union([z.number(), z.string()]),       // 5 или "1/2", "1/4"
+    size: z.string(),                              // "Крошечный", "Средний" и т.д.
+    frame: z.string(),                             // Можно писать как "Перехватчик", так и "[Перехватчик](/sf1e/starships/frames/interceptor)"
+    image: z.string().optional(),                  // Например: "/images/sf1e/starships/necroglider.webp"
+    speed: z.union([z.number(), z.string()]),
+    maneuverability: z.string(),
+    drift: z.union([z.number(), z.string()]).optional(),
+    ac: z.union([z.number(), z.string()]),
+    tl: z.union([z.number(), z.string()]),
+    hp: z.union([z.number(), z.string()]),
+    dt: z.union([z.number(), z.string()]).default('—'),
+    ct: z.union([z.number(), z.string()]),
+    shields: z.string().optional(),
+    attacks: z
+      .object({
+        forward: z.string().optional(),
+        port: z.string().optional(),
+        starboard: z.string().optional(),
+        aft: z.string().optional(),
+        turret: z.string().optional(),
+      })
+      .optional(),
+    powerCore: z.string().default('—'),
+    driftEngine: z.string().default('нет'),
+    systems: z.string().optional(),
+    expansionBays: z.string().default('нет'),
+    modifiers: z.string().optional(),
+    complement: z.union([z.number(), z.string()]).optional(),
+    specialAbilities: z.string().optional(),
+    crew: z
+      .array(
+        z.object({
+          role: z.string(),
+          skills: z.string(),
+        })
+      )
+      .optional(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfPowerCores = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/sf1e/starships/power-cores' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    sizes: z.array(z.string()),      // ['Крошечный', 'Маленький']
+    sizeLabel: z.string(),           // 'К, М'
+    pcu: z.number(),                 // ЕЭ
+    cost: z.number(),                // ОП
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfThrusters = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/thrusters' }),
+  schema: z.object({
+    title: z.string(),               // 'T6'
+    originalTitle: z.string().optional(),
+    size: z.string(),                // 'Крошечный'
+    sizeShort: z.string().optional(), // 'К'
+    speed: z.number(),               // Скорость в гексах
+    pilotingMod: z.string(),         // '+1', '+0', '−1'
+    pcu: z.number(),                 // ЕЭ
+    cost: z.number(),                // ОП
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfDriftEngines = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/drift-engines' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    rating: z.number(),                       // Рейтинг Дрейфа (1–5)
+    minPcu: z.number(),                       // Мин. ЕЭ
+    maxSize: z.string().nullable().optional(), // 'Огромный' или null (без ограничений)
+    costMultiplier: z.number(),               // Множитель ОП (× кат. размера)
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfExpansionBays = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/expansion-bays' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    bays: z.union([z.number(), z.string()]).default(1),
+    pcu: z.number().default(0),
+    cost: z.number().default(0),
+    minSize: z.string().nullable().optional(),
+    shortDesc: z.string(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipFrames = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/frames' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    size: z.string(),
+    maneuverability: z.string(),
+    pilotingMod: z.string(),
+    turn: z.number(),
+    hp: z.number(),
+    hpIncrement: z.number(),
+    dt: z.number().nullable().optional(),
+    ct: z.number(),
+    expansionBays: z.number().default(0),
+    expansionNote: z.string().optional(),
+    minCrew: z.number(),
+    maxCrew: z.number(),
+    cost: z.number(),
+    mounts: z.object({
+      forward: z.string().optional(),
+      port: z.string().optional(),
+      starboard: z.string().optional(),
+      aft: z.string().optional(),
+      turret: z.string().optional(),
+    }).default({}),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipSecurity = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/security' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    costText: z.string(),
+    costMultiplier: z.number().optional(),
+    maxSize: z.string().nullable().optional(),
+    shortDesc: z.string(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfCrewQuarters = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/crew-quarters' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    cost: z.number().default(0),
+    shortDesc: z.string(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipArmor = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/armor' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    acBonus: z.string(),
+    special: z.string().default('—'),
+    costMultiplier: z.number(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipShields = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/shields' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    totalSp: z.number(),
+    regen: z.string(),
+    pcu: z.number(),
+    cost: z.number(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipCountermeasures = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/countermeasures' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    tlBonus: z.string(),
+    pcu: z.number(),
+    cost: z.number(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipComputers = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/computers' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    bonus: z.string(),
+    nodes: z.number(),
+    pcu: z.number(),
+    cost: z.number(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipSensors = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/sensors' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    range: z.string(),
+    modifier: z.string(),
+    cost: z.number(),
+    source: z.string().default('Core Rulebook'),
+  }),
+});
+
+const sfStarshipWeapons = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/weapons' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    weaponClass: z.string(),
+    type: z.enum(['Прямой наводки', 'Самонаводящееся']),
+    range: z.string(),
+    speed: z.number().nullable().optional(),
+    damage: z.string(),
+    pcu: z.number(),
+    cost: z.number(),
+    special: z.string().default('—'),
+    source: z.string().default('Core Rulebook'),
   }),
 });
 
@@ -583,5 +823,19 @@ export const collections = {
   sfRules,
   sfNews,
   sfGlossary,
-  sfVehicles
+  sfVehicles,
+  sfAfflictions,
+  sfPowerCores,
+  sfThrusters,
+  sfDriftEngines,
+  sfExpansionBays,
+  sfStarshipFrames,
+  sfStarshipSecurity,
+  sfCrewQuarters,
+  sfStarshipArmor,
+  sfStarshipShields,
+  sfStarshipCountermeasures,
+  sfStarshipComputers,
+  sfStarshipSensors,
+  sfStarshipWeapons,
 };
