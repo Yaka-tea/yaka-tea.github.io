@@ -5,6 +5,10 @@ type: "mechanic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/saboteur.webp" alt="" loading="lazy" />
+</figure>
+
 Вы используете скрытность и технические навыки, чтобы сокрушать несправедливые организации.
 
 ### Тема

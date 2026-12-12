@@ -3,6 +3,12 @@ title: "Глюонный кристалл"
 originalTitle: "Gluon Crystal"
 source: "Core Rulebook"
 models:
+  - name: "Осколочный глюонный кристалл"
+    originalName: "Shard Gluon Crystal"
+    level: 2
+    price: 770
+    damage: "+1"
+    critical: "Рана"
   - name: "Наименьший глюонный кристалл"
     originalName: "Least Gluon Crystal"
     level: 6

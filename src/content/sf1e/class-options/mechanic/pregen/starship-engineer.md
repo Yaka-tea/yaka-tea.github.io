@@ -5,6 +5,10 @@ type: "mechanic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/starship-engineer.webp" alt="" loading="lazy" />
+</figure>
+
 Вы знаете свой звездолёт как никто другой и, кажется, способны выжимать из корабля больше, чем позволяет его предел.
 
 ### Тема

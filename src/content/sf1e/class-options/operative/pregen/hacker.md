@@ -5,6 +5,10 @@ type: "operative_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/hacker.webp" alt="" loading="lazy" />
+</figure>
+
 Как мастер кода, вы не знаете преград — ни один брандмауэр и никакие контрмеры не смогут помешать вам добыть нужную информацию.
 
 ### Тема

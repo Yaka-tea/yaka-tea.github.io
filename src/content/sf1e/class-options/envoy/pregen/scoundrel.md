@@ -5,6 +5,10 @@ type: "envoy_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/scoundrel.webp" alt="" loading="lazy" />
+</figure>
+
 Хотя вы преступник, который обычно заботится только о себе, в трудную минуту друзья могут на вас положиться.
 
 ### Тема

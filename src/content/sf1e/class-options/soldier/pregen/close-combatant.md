@@ -5,6 +5,10 @@ type: "soldier_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/close-combatant.webp" alt="" loading="lazy" />
+</figure>
+
 Вы специализируетесь на том, чтобы навязывать врагам ближний бой, двигаясь быстро и агрессивно, чтобы сокрушить их оружием ближнего боя.
 
 ### Тема

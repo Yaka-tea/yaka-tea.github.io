@@ -5,6 +5,10 @@ type: "solarian_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/luminous-explorer.webp" alt="" loading="lazy" />
+</figure>
+
 Вы путешествуете к неизведанным планетам, чтобы узнать всё возможное об их флоре, фауне и цивилизациях.
 
 ### Тема

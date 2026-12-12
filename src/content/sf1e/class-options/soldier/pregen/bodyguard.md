@@ -5,6 +5,10 @@ type: "soldier_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/bodyguard.webp" alt="" loading="lazy" />
+</figure>
+
 Вы превосходно защищаете других, обычно принимая на себя удары, предназначавшиеся вашим подопечным.
 
 ### Тема

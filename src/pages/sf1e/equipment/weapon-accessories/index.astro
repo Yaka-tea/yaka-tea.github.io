@@ -1,0 +1,563 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawAccessories = await getCollection('sfWeaponAccessories');
+
+const accessoriesData = rawAccessories.flatMap((a) =>
+  a.data.models.map((m) => ({
+    parentId: a.id,
+    parentTitle: a.data.title,
+    originalTitle: a.data.originalTitle || '',
+    source: a.data.source || '',
+    ...m,
+  }))
+);
+
+const allWeaponTypes = [
+  ...new Set(accessoriesData.map((a) => a.weaponType).filter(Boolean)),
+].sort((a, b) => a.localeCompare(b, 'ru'));
+
+const allSources = [
+  ...new Set(accessoriesData.map((a) => a.source).filter(Boolean)),
+].sort((a, b) => a.localeCompare(b, 'ru'));
+---
+
+<BaseLayout title="Аксессуары для оружия" system="sf1e" section="Снаряжение">
+  <div class="acc-wrapper">
+    <div class="acc-controls">
+      <input
+        type="text"
+        id="acc-search"
+        class="acc-input"
+        placeholder="Поиск по названию, типу оружия..."
+        autocomplete="off"
+      />
+
+      <select id="acc-wtype-filter" class="acc-select">
+        <option value="">Любой тип оружия</option>
+        {allWeaponTypes.map((wt) => <option value={wt}>{wt}</option>)}
+      </select>
+
+      {allSources.length > 1 && (
+        <select id="acc-source-filter" class="acc-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <div class="acc-level-range" title="Фильтр по уровню предмета">
+        <input
+          type="number"
+          id="acc-level-min"
+          class="acc-level-input"
+          placeholder="Ур. от"
+          min="1"
+          max="20"
+        />
+        <span class="level-sep">—</span>
+        <input
+          type="number"
+          id="acc-level-max"
+          class="acc-level-input"
+          placeholder="до"
+          min="1"
+          max="20"
+        />
+      </div>
+
+      <button type="button" id="acc-reset" class="acc-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="acc-counter" id="acc-counter"></div>
+    <div id="acc-container"></div>
+  </div>
+
+  <script type="application/json" id="acc-data" set:html={JSON.stringify(accessoriesData)} />
+
+  <script>
+    const allAccessories = JSON.parse(document.getElementById('acc-data')?.textContent || '[]');
+
+    const container = document.getElementById('acc-container')!;
+    const counter = document.getElementById('acc-counter')!;
+    const searchInput = document.getElementById('acc-search') as HTMLInputElement;
+    const wtypeFilter = document.getElementById('acc-wtype-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('acc-source-filter') as HTMLSelectElement | null;
+    const levelMinInput = document.getElementById('acc-level-min') as HTMLInputElement;
+    const levelMaxInput = document.getElementById('acc-level-max') as HTMLInputElement;
+    const resetBtn = document.getElementById('acc-reset')!;
+
+    let sortField: 'level' | 'price' = 'level';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function parseNum(val: unknown): number {
+      if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
+      if (typeof val === 'string') {
+        const cleaned = val.replace(/[\s,]/g, '');
+        if (cleaned !== '' && Number.isFinite(Number(cleaned))) return Number(cleaned);
+      }
+      return -1;
+    }
+
+    function formatPrice(val: unknown): string {
+      const n = parseNum(val);
+      if (n >= 0) return n.toLocaleString('ru-RU');
+      return escapeHtml(val);
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selWtype = wtypeFilter.value;
+      const selSource = sourceFilter?.value || '';
+      const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
+      const maxLvl = levelMaxInput.value !== '' ? Number(levelMaxInput.value) : null;
+
+      wtypeFilter.classList.toggle('has-value', Boolean(selWtype));
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      levelMinInput.classList.toggle('has-value', minLvl !== null);
+      levelMaxInput.classList.toggle('has-value', maxLvl !== null);
+      resetBtn.classList.toggle(
+        'has-active',
+        Boolean(q || selWtype || selSource || minLvl !== null || maxLvl !== null)
+      );
+
+      const filtered = allAccessories.filter((a: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(a.name).includes(q) ||
+          normalizeText(a.originalName).includes(q) ||
+          normalizeText(a.parentTitle).includes(q) ||
+          normalizeText(a.originalTitle).includes(q) ||
+          normalizeText(a.weaponType).includes(q);
+        const matchWtype = !selWtype || a.weaponType === selWtype;
+        const matchSource = !selSource || a.source === selSource;
+
+        let matchLevel = true;
+        if (minLvl !== null || maxLvl !== null) {
+          const itemLvl = parseNum(a.level);
+          if (itemLvl < 0) {
+            matchLevel = false;
+          } else {
+            if (minLvl !== null && itemLvl < minLvl) matchLevel = false;
+            if (maxLvl !== null && itemLvl > maxLvl) matchLevel = false;
+          }
+        }
+
+        return matchSearch && matchWtype && matchSource && matchLevel;
+      });
+
+      counter.textContent =
+        filtered.length === allAccessories.length
+          ? `Всего: ${allAccessories.length}`
+          : `Найдено: ${filtered.length} из ${allAccessories.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="acc-table-card"><div class="empty-msg">По заданным фильтрам аксессуары не найдены</div></div>';
+        return;
+      }
+
+      filtered.sort((a: any, b: any) => {
+        const valA = parseNum(a[sortField]);
+        const valB = parseNum(b[sortField]);
+        if (valA !== valB) {
+          return sortDir === 'asc' ? valA - valB : valB - valA;
+        }
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      const rows = filtered
+        .map(
+          (a: any) => `
+            <tr data-href="/sf1e/equipment/weapon-accessories/${encodeURIComponent(a.parentId)}" class="acc-row">
+              <td class="col-name">
+                <a href="/sf1e/equipment/weapon-accessories/${encodeURIComponent(a.parentId)}" class="acc-name-link">${escapeHtml(a.name)}</a>
+              </td>
+              <td class="col-num">${escapeHtml(a.level)}</td>
+              <td class="col-num">${formatPrice(a.price)}</td>
+              <td class="col-num">${escapeHtml(a.bulk)}</td>
+              <td class="col-num">${escapeHtml(a.capacity)}</td>
+              <td class="col-num">${escapeHtml(a.usage)}</td>
+              <td class="col-text">${escapeHtml(a.weaponType)}</td>
+            </tr>
+          `
+        )
+        .join('');
+
+      const lvlArrow = sortField === 'level' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+      const priceArrow = sortField === 'price' ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      container.innerHTML = `
+        <div class="acc-table-card">
+          <div class="acc-table-scroll">
+            <table class="acc-table">
+              <thead>
+                <tr>
+                  <th>Аксессуар</th>
+                  <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                    Ур. <span class="sort-arrow">${lvlArrow}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                    Цена <span class="sort-arrow">${priceArrow}</span>
+                  </th>
+                  <th class="th-center">Гром.</th>
+                  <th class="th-center">Ёмк.</th>
+                  <th class="th-center">Расх.</th>
+                  <th>Тип оружия</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    wtypeFilter.addEventListener('change', render);
+    sourceFilter?.addEventListener('change', render);
+    levelMinInput.addEventListener('input', render);
+    levelMaxInput.addEventListener('input', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      wtypeFilter.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      levelMinInput.value = '';
+      levelMaxInput.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as 'level' | 'price';
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+
+      const row = target.closest('tr.acc-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .acc-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .acc-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .acc-input,
+  .acc-select,
+  .acc-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .acc-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .acc-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .acc-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .acc-input:hover,
+  .acc-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .acc-input:focus,
+  .acc-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .acc-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .acc-level-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .acc-level-input {
+    width: 66px;
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 7px;
+    font-size: 0.82rem;
+    font-family: var(--font-mono);
+    text-align: center;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s;
+    -moz-appearance: textfield;
+  }
+
+  .acc-level-input::-webkit-outer-spin-button,
+  .acc-level-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .acc-level-input::placeholder {
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.76rem;
+  }
+
+  .acc-level-input:hover {
+    border-color: var(--border-strong);
+  }
+
+  .acc-level-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .acc-level-input.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .level-sep {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    user-select: none;
+  }
+
+  .acc-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .acc-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .acc-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .acc-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .acc-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .acc-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .acc-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .acc-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .acc-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .acc-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .acc-table th.th-center {
+    text-align: center;
+  }
+
+  .acc-table th.th-sortable {
+    cursor: pointer;
+    user-select: none;
+    transition: color 0.12s;
+  }
+  .acc-table th.th-sortable:hover,
+  .acc-table th.th-sortable.is-sorted {
+    color: var(--accent);
+  }
+  .acc-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .acc-row {
+    cursor: pointer;
+  }
+
+  .acc-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .acc-row:last-child td {
+    border-bottom: none;
+  }
+
+  .acc-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .acc-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .acc-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .col-name {
+    min-width: 210px;
+  }
+
+  .acc-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .acc-row:hover .acc-name-link {
+    color: var(--accent);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .col-text {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  html[data-system="sf1e"] .acc-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .acc-table th {
+    background: var(--bg-main);
+  }
+</style>

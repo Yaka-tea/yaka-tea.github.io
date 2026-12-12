@@ -5,6 +5,10 @@ type: "technomancer_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/battlemage.webp" alt="" loading="lazy" />
+</figure>
+
 Ваше колдовство — это инструмент войны, и вы соединяете его с высокотехнологичным оружием.
 
 ### Тема

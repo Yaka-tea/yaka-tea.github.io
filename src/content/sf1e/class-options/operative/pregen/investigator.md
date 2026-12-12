@@ -5,6 +5,10 @@ type: "operative_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/investigator.webp" alt="" loading="lazy" />
+</figure>
+
 Вы работаете на правительственное агентство, иногда выискивая улики для раскрытия преступлений, а иногда выслеживая врагов государства.
 
 ### Тема

@@ -5,6 +5,10 @@ type: "solarian_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/cosmic-mercenary.webp" alt="" loading="lazy" />
+</figure>
+
 Вы закалены в боях и всегда готовы к следующему заданию.
 
 ### Тема

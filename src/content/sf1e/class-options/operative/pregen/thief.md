@@ -5,6 +5,10 @@ type: "operative_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/thief.webp" alt="" loading="lazy" />
+</figure>
+
 Для вас нет большего удовольствия, чем украсть ценную вещь и скрыться прежде, чем её владелец вообще заметит пропажу.
 
 ### Тема

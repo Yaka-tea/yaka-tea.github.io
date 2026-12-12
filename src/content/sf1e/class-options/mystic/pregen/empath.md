@@ -5,6 +5,10 @@ type: "mystic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/empath.webp" alt="" loading="lazy" />
+</figure>
+
 Вы тонко чувствуете эмоциональное состояние других и часто помогаете им справиться со своими проблемами.
 
 ### Тема

@@ -5,6 +5,10 @@ type: "mystic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/star-shaman.webp" alt="" loading="lazy" />
+</figure>
+
 Вы чувствуете себя как дома, купаясь в звёздном свете и путешествуя по галактике ради своих собственных загадочных целей.
 
 ### Тема

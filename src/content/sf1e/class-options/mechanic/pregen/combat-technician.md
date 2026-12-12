@@ -5,6 +5,11 @@ type: "mechanic_pregen"
 source: "Core Rulebook"
 ---
 
+
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/combat-technician.webp" alt="" loading="lazy" />
+</figure>
+
 Для вас и вашего дрона нет слишком крупной или слишком бронированной цели.
 
 ### Тема

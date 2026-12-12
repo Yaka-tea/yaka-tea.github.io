@@ -5,6 +5,10 @@ type: "technomancer_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/corporate-techmage.webp" alt="" loading="lazy" />
+</figure>
+
 Вы работаете на крупную корпорацию, и когда им нужно, чтобы дело было сделано, они обращаются к вам.
 
 ### Тема

@@ -5,6 +5,10 @@ type: "technomancer_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/research-scientist.webp" alt="" loading="lazy" />
+</figure>
+
 Вы используете своё колдовство для изучения всех странностей вселенной, и вам необходимо быть готовым к любой опасности.
 
 ### Тема

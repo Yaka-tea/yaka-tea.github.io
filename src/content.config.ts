@@ -350,6 +350,27 @@ const sfSolarianCrystals = defineCollection({
   }),
 });
 
+const sfWeaponAccessories = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/weapon-accessories" }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    source: z.string().default('Armory'),
+    models: z.array(
+      z.object({
+        name: z.string(),
+        originalName: z.string().optional(),
+        level: z.union([z.number(), z.string()]).default('—'),
+        price: z.union([z.number(), z.string()]).default('—'),
+        bulk: z.union([z.number(), z.string()]).default('—'),
+        capacity: z.union([z.number(), z.string()]).default('—'),
+        usage: z.union([z.number(), z.string()]).default('—'),
+        weaponType: z.string().default('Любое'),
+      })
+    ),
+  }),
+});
+
 const sfFusions = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/equipment/fusions" }),
   schema: z.object({
@@ -815,6 +836,7 @@ export const collections = {
   sfWeapons,
   sfStarships,
   sfSolarianCrystals,
+  sfWeaponAccessories,
   sfFusions,
   sfArmor,
   sfArmorUpgrades,

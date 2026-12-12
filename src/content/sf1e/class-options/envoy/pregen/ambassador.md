@@ -5,6 +5,10 @@ type: "envoy_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/ambassador.webp" alt="" loading="lazy" />
+</figure>
+
 Вы представляете интересы конкретного правительства в дипломатических вопросах, время от времени вступая в контакт с новыми формами жизни.
 
 ### Тема

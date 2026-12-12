@@ -5,6 +5,10 @@ type: "mechanic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/enhanced-commando.webp" alt="" loading="lazy" />
+</figure>
+
 Вы улучшили своё тело и разум, чтобы превратить себя в боевую машину.
 
 ### Тема

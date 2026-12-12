@@ -5,6 +5,10 @@ type: "mystic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/crusader-chaplain.webp" alt="" loading="lazy" />
+</figure>
+
 Ваша божественная сила позволяет вам и вашим соратникам-крестоносцам продолжать сражаться во славу вашего бога.
 
 ### Тема

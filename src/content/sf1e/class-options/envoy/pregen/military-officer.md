@@ -5,6 +5,10 @@ type: "envoy_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/military-officer.webp" alt="" loading="lazy" />
+</figure>
+
 Вы — эксперт в командовании войсками, умеющий выжимать максимум из своих сил как на мостике звездолёта, так и на поле боя.
 
 ### Тема

@@ -3,6 +3,12 @@ title: "W-бозонный кристалл"
 originalTitle: "W-boson Crystal"
 source: "Core Rulebook"
 models:
+  - name: "Осколочный W-бозонный кристалл"
+    originalName: "Shard W-boson Crystal"
+    level: 1
+    price: 215
+    damage: "+1"
+    critical: "[Кровотечение](/conditions/bleeding) 1к4"
   - name: "Наименьший W-бозонный кристалл"
     originalName: "Least W-boson Crystal"
     level: 5

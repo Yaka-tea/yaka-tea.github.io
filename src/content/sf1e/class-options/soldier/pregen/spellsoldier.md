@@ -5,6 +5,10 @@ type: "soldier_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/spellsoldier.webp" alt="" loading="lazy" />
+</figure>
+
 Вы специализируетесь на использовании магии для усиления своих боевых возможностей.
 
 ### Тема

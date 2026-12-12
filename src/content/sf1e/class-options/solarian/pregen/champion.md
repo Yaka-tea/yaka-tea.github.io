@@ -5,6 +5,10 @@ type: "solarian_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/champion.webp" alt="" loading="lazy" />
+</figure>
+
 Вы делаете всё необходимое, чтобы защитить людей, которым служите, даже если для этого приходится испачкать руки.
 
 ### Тема

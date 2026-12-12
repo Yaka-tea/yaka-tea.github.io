@@ -5,6 +5,10 @@ type: "operative_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/trailblazer.webp" alt="" loading="lazy" />
+</figure>
+
 Из интеллектуального любопытства или ради выгоды вы ищете новые горизонты для исследования и древние тайны, которые предстоит разгадать.
 
 ### Тема

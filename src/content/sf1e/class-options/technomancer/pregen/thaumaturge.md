@@ -5,6 +5,10 @@ type: "technomancer_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/thaumaturge.webp" alt="" loading="lazy" />
+</figure>
+
 Вы посвятили свою жизнь изучению магии во всех её формах, но при этом не чураетесь технологий.
 
 ### Тема

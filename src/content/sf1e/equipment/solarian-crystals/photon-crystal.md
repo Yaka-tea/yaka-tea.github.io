@@ -3,6 +3,12 @@ title: "Фотонный кристалл"
 originalTitle: "Photon Crystal"
 source: "Core Rulebook"
 models:
+  - name: "Осколочный фотонный кристалл"
+    originalName: "Shard Photon Crystal"
+    level: 1
+    price: 145
+    damage: "+1 Огн"
+    critical: "[Горение](/conditions/burning) 1к4"
   - name: "Наименьший фотонный кристалл"
     originalName: "Least Photon Crystal"
     level: 5

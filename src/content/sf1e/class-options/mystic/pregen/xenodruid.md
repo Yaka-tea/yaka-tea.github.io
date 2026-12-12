@@ -5,6 +5,10 @@ type: "mystic_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/xenodruid.webp" alt="" loading="lazy" />
+</figure>
+
 Вы черпаете вдохновение во всякой жизни, какой бы странной или чуждой она ни была, и считаете её священной.
 
 ### Тема

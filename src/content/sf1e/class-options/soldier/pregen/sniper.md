@@ -5,6 +5,10 @@ type: "soldier_pregen"
 source: "Core Rulebook"
 ---
 
+<figure class="md-figure align-right" style="--fig-width: 20%;">
+  <img src="/images/sf1e/classes/pregen/sniper.webp" alt="" loading="lazy" />
+</figure>
+
 Вы мастерски несёте смерть с большого расстояния.
 
 ### Тема
