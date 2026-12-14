@@ -78,7 +78,7 @@ export const TYPE_COLORS: Record<MonsterType, string> = {
   animal: '#804800',              // Жжёная охра / терракота
   construct: '#6d809b',           // Стальной серо-синий (металл, камень)
   dragon: '#c20000',              // Насыщенный малиново-красный 
-  fey: '#fd33cb',                 // Плотная фуксия (магический, но читаемый)
+  fey: '#f768d3',                 // Плотная фуксия (магический, но читаемый)
   humanoid: '#e2c077',            // Тёплый коричневый (замена блёклому песочному)
   'magical-beast': '#21b1ff',     // Глубокий лазурный (замена вырвиглазному голубому)
   'monstrous-humanoid': '#ff7300',// Тёмный индиго 
@@ -86,7 +86,7 @@ export const TYPE_COLORS: Record<MonsterType, string> = {
   outsider: '#fdd700',            // Античное золото (сохранили «небесную» идею, но дали контраст)
   plant: '#399c00',               // Насыщенный лесной зелёный
   undead: '#0bac7b',              // Тёмный мертвенно-бирюзовый
-  vermin: '#be0936',              // Тёмный хитиново-бордовый
+  vermin: '#693240',              // Тёмный хитиново-бордовый
 };
 
 export const TERRAIN_LABELS: Record<MonsterTerrain, string> = {
