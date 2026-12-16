@@ -1,0 +1,367 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawSystems = await getCollection('sfStarshipOtherSystems');
+
+const systemsData = rawSystems
+  .map((s) => ({
+    id: s.id,
+    name: s.data.title,
+    originalName: s.data.originalTitle || '',
+    pcu: s.data.pcu,
+    cost: s.data.cost,
+    shortDesc: s.data.shortDesc || '',
+    source: s.data.source || '',
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+
+const allSources = [...new Set(systemsData.map((s) => s.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Прочие системы" system="sf1e" section="Звездолёты">
+  <div class="os-wrapper">
+    <div class="os-controls">
+      <input
+        type="text"
+        id="os-search"
+        class="os-input"
+        placeholder="Поиск по названию или описанию..."
+        autocomplete="off"
+      />
+
+      {allSources.length > 1 && (
+        <select id="os-source-filter" class="os-select">
+          <option value="">Все источники</option>
+          {allSources.map((s) => <option value={s}>{s}</option>)}
+        </select>
+      )}
+
+      <button type="button" id="os-reset" class="os-reset-btn" title="Сбросить фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="os-counter" id="os-counter"></div>
+    <div id="os-container"></div>
+  </div>
+
+  <script type="application/json" id="os-data" set:html={JSON.stringify(systemsData)} />
+
+  <script>
+    const allSystems = JSON.parse(document.getElementById('os-data')?.textContent || '[]');
+    const container = document.getElementById('os-container')!;
+    const counter = document.getElementById('os-counter')!;
+    const searchInput = document.getElementById('os-search') as HTMLInputElement;
+    const sourceFilter = document.getElementById('os-source-filter') as HTMLSelectElement | null;
+    const resetBtn = document.getElementById('os-reset')!;
+
+    let sortField: 'name' | 'pcu' | 'cost' = 'name';
+    let sortDir: 'asc' | 'desc' = 'asc';
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function numVal(v: unknown): number {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY;
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selSource = sourceFilter?.value || '';
+
+      sourceFilter?.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selSource));
+
+      const filtered = allSystems.filter((s: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(s.name).includes(q) ||
+          normalizeText(s.originalName).includes(q) ||
+          normalizeText(s.shortDesc).includes(q);
+        const matchSource = !selSource || s.source === selSource;
+        return matchSearch && matchSource;
+      });
+
+      filtered.sort((a: any, b: any) => {
+        if (sortField === 'name') {
+          const cmp = a.name.localeCompare(b.name, 'ru');
+          return sortDir === 'asc' ? cmp : -cmp;
+        }
+        const diff = numVal(a[sortField]) - numVal(b[sortField]);
+        if (diff !== 0) return sortDir === 'asc' ? diff : -diff;
+        return a.name.localeCompare(b.name, 'ru');
+      });
+
+      counter.textContent =
+        filtered.length === allSystems.length
+          ? `Всего систем: ${allSystems.length}`
+          : `Найдено: ${filtered.length} из ${allSystems.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="os-table-card"><div class="empty-msg">По заданным фильтрам системы не найдены</div></div>';
+        return;
+      }
+
+      const arrow = (field: typeof sortField) =>
+        sortField === field ? (sortDir === 'asc' ? '▲' : '▼') : '⇅';
+
+      const rowsHtml = filtered
+        .map((s: any) => {
+          const href = `/sf1e/starships/other-systems/${encodeURIComponent(s.id)}`;
+          return `
+            <tr class="os-row" data-href="${href}">
+              <td class="col-name">
+                <a href="${href}" class="os-name">${escapeHtml(s.name)}</a>
+                ${s.originalName ? `<span class="os-orig">${escapeHtml(s.originalName)}</span>` : ''}
+              </td>
+              <td class="col-num">${escapeHtml(s.pcu)}</td>
+              <td class="col-num col-strong">${escapeHtml(s.cost)}</td>
+              <td class="col-desc">${escapeHtml(s.shortDesc || '—')}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="os-table-card">
+          <div class="os-table-scroll">
+            <table class="os-table">
+              <thead>
+                <tr>
+                  <th class="th-sortable ${sortField === 'name' ? 'is-sorted' : ''}" data-sort="name">
+                    Система <span class="sort-arrow">${arrow('name')}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'pcu' ? 'is-sorted' : ''}" data-sort="pcu">
+                    ЕЭ <span class="sort-arrow">${arrow('pcu')}</span>
+                  </th>
+                  <th class="th-center th-sortable ${sortField === 'cost' ? 'is-sorted' : ''}" data-sort="cost">
+                    ОП <span class="sort-arrow">${arrow('cost')}</span>
+                  </th>
+                  <th>Краткое описание</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    searchInput.addEventListener('input', render);
+    sourceFilter?.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      if (sourceFilter) sourceFilter.value = '';
+      render();
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      const sortHeader = target.closest('th.th-sortable') as HTMLElement | null;
+      if (sortHeader) {
+        const field = sortHeader.dataset.sort as typeof sortField;
+        if (sortField === field) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortField = field;
+          sortDir = 'asc';
+        }
+        render();
+        return;
+      }
+
+      if (target.closest('a')) return;
+      const row = target.closest('tr.os-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        if ((event as MouseEvent).ctrlKey || (event as MouseEvent).metaKey) {
+          window.open(row.dataset.href, '_blank');
+        } else {
+          window.location.href = row.dataset.href;
+        }
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .os-wrapper { width: 100%; max-width: 100%; }
+
+  .os-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .os-input,
+  .os-select,
+  .os-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .os-input { flex: 2; min-width: 200px; }
+  .os-input::placeholder { color: var(--text-muted); }
+  .os-select { flex: 1; min-width: 150px; cursor: pointer; }
+  .os-input:hover, .os-select:hover { border-color: var(--border-strong); }
+  .os-input:focus, .os-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+  .os-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .os-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .os-reset-btn.has-active { opacity: 1; color: var(--text-secondary); border-color: var(--border-strong); }
+  .os-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .os-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .os-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+  .os-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .os-table-scroll { width: 100%; overflow-x: auto; }
+
+  .os-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .os-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+  .os-table th:first-child { padding-left: 15px; }
+  .os-table th.th-center { text-align: center; }
+  .os-table th.th-sortable { cursor: pointer; user-select: none; transition: color 0.12s; }
+  .os-table th.th-sortable:hover,
+  .os-table th.th-sortable.is-sorted { color: var(--accent); }
+  .os-table th.th-sortable .sort-arrow {
+    display: inline-block;
+    font-size: 0.6rem;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .os-table td {
+    padding: 8px 10px;
+    vertical-align: middle;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+  .os-row { cursor: pointer; }
+  .os-row:last-child td { border-bottom: none; }
+  .os-row:hover td { background: var(--bg-card-hover); }
+  .os-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+  .os-row:hover td:first-child { border-left-color: var(--accent); }
+
+  .col-name { min-width: 180px; white-space: nowrap; }
+  .os-name {
+    display: inline-block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+  }
+  .os-row:hover .os-name { color: var(--accent); }
+  .os-orig {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+  }
+
+  .col-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .col-strong { color: var(--text-main); font-weight: 600; }
+  .col-desc { color: var(--text-secondary); font-size: 0.8rem; }
+
+  html[data-system="sf1e"] .os-table-card { box-shadow: var(--shadow-sm); }
+  html[data-system="sf1e"] .os-table th { background: var(--bg-main); }
+</style>

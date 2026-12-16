@@ -1,0 +1,515 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawRules = await getCollection('sfCreatureRules');
+
+const GROUP_ORDER = [
+  'Атакующие способности',
+  'Защитные способности',
+  'Чувства',
+  'Иммунитеты и сопротивления',
+  'Слабости',
+  'Прочие способности',
+];
+
+const rulesData = rawRules.map((r) => ({
+  id: r.id,
+  title: r.data.title,
+  originalTitle: r.data.originalTitle || '',
+  abilityType: r.data.abilityType || '',
+  category: r.data.category,
+  format: r.data.format || '',
+  shortDescription: r.data.shortDescription || '',
+  source: r.data.source || '',
+}));
+
+const allSources = [...new Set(rulesData.map((r) => r.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Универсальные правила существ" system="sf1e" section="Бестиарий">
+  <div class="ucr-wrapper">
+    <div class="ucr-controls">
+      <input
+        type="text"
+        id="ucr-search"
+        class="ucr-input"
+        placeholder="Поиск по названию, формату, эффекту..."
+        autocomplete="off"
+      />
+
+      <select id="ucr-cat-filter" class="ucr-select">
+        <option value="">Все категории</option>
+        {GROUP_ORDER.map((g) => <option value={g}>{g}</option>)}
+      </select>
+
+      <select id="ucr-type-filter" class="ucr-select">
+        <option value="">Любой тип (ЭС/СС/ЗС)</option>
+        <option value="ЭС">Экстраординарная (ЭС)</option>
+        <option value="СС">Сверхъестественная (СС)</option>
+        <option value="ЗС">Заклинательно-подобная (ЗС)</option>
+      </select>
+
+      <select id="ucr-source-filter" class="ucr-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <button type="button" id="ucr-reset" class="ucr-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="ucr-counter" id="ucr-counter"></div>
+    <div id="ucr-container"></div>
+  </div>
+
+  <script type="application/json" id="ucr-data" set:html={JSON.stringify(rulesData)} />
+  <script type="application/json" id="ucr-group-order" set:html={JSON.stringify(GROUP_ORDER)} />
+
+  <script>
+    const allRules = JSON.parse(document.getElementById('ucr-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(
+      document.getElementById('ucr-group-order')?.textContent || '[]'
+    );
+
+    const container = document.getElementById('ucr-container')!;
+    const counter = document.getElementById('ucr-counter')!;
+    const searchInput = document.getElementById('ucr-search') as HTMLInputElement;
+    const catFilter = document.getElementById('ucr-cat-filter') as HTMLSelectElement;
+    const typeFilter = document.getElementById('ucr-type-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('ucr-source-filter') as HTMLSelectElement;
+    const resetBtn = document.getElementById('ucr-reset')!;
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selCat = catFilter.value;
+      const selType = typeFilter.value;
+      const selSource = sourceFilter.value;
+
+      catFilter.classList.toggle('has-value', Boolean(selCat));
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selCat || selType || selSource));
+
+      const filtered = allRules.filter((r: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(r.title).includes(q) ||
+          normalizeText(r.originalTitle).includes(q) ||
+          normalizeText(r.format).includes(q) ||
+          normalizeText(r.shortDescription).includes(q);
+        const matchCat = !selCat || r.category === selCat;
+        const matchType = !selType || r.abilityType.includes(selType);
+        const matchSource = !selSource || r.source === selSource;
+
+        return matchSearch && matchCat && matchType && matchSource;
+      });
+
+      counter.textContent =
+        filtered.length === allRules.length
+          ? `Всего: ${allRules.length}`
+          : `Найдено: ${filtered.length} из ${allRules.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="ucr-table-card"><div class="empty-msg">По заданным фильтрам способности не найдены</div></div>';
+        return;
+      }
+
+      const grouped = new Map<string, any[]>();
+      for (const r of filtered) {
+        if (!grouped.has(r.category)) grouped.set(r.category, []);
+        grouped.get(r.category)!.push(r);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+        items.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+
+        const rows = items
+          .map((r) => {
+            const subLine = [r.originalTitle].filter(Boolean).map(escapeHtml).join(' · ');
+
+            return `
+              <tr data-href="/sf1e/bestiary/universal-rules/${encodeURIComponent(r.id)}" class="ucr-row">
+                <td class="col-name">
+                  <a href="/sf1e/bestiary/universal-rules/${encodeURIComponent(r.id)}" class="ucr-name-link">${escapeHtml(r.title)}</a>
+                  ${subLine ? `<span class="ucr-sub">${subLine}</span>` : ''}
+                </td>
+                <td class="col-type">
+                  <span class="ucr-type-tag">${escapeHtml(r.abilityType || '—')}</span>
+                </td>
+                <td class="col-format">${escapeHtml(r.format || '—')}</td>
+                <td class="col-desc">${escapeHtml(r.shortDescription || '—')}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        html += `
+          <section class="ucr-group">
+            <div class="ucr-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="ucr-table-card">
+              <div class="ucr-table-scroll">
+                <table class="ucr-table">
+                  <thead>
+                    <tr>
+                      <th>Способность</th>
+                      <th class="th-center">Тип</th>
+                      <th>Формат</th>
+                      <th>Краткий эффект</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    catFilter.addEventListener('change', render);
+    typeFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      catFilter.value = '';
+      typeFilter.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('a')) return;
+      const row = target.closest('tr.ucr-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .ucr-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .ucr-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .ucr-input,
+  .ucr-select,
+  .ucr-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .ucr-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .ucr-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .ucr-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .ucr-input:hover,
+  .ucr-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .ucr-input:focus,
+  .ucr-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .ucr-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .ucr-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .ucr-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .ucr-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .ucr-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .ucr-group {
+    margin-bottom: 1.25rem;
+  }
+  .ucr-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .ucr-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .ucr-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .ucr-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .ucr-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .ucr-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .ucr-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .ucr-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .ucr-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .ucr-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .ucr-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .ucr-table th.th-center {
+    text-align: center;
+  }
+
+  .ucr-row {
+    cursor: pointer;
+  }
+
+  .ucr-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .ucr-row:last-child td {
+    border-bottom: none;
+  }
+
+  .ucr-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .ucr-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .ucr-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .ucr-table .col-name {
+    min-width: 180px;
+  }
+
+  .ucr-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .ucr-row:hover .ucr-name-link {
+    color: var(--accent);
+  }
+
+  .ucr-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .ucr-table .col-type {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .ucr-type-tag {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+
+  .ucr-table .col-format {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    min-width: 170px;
+  }
+
+  .ucr-table .col-desc {
+    font-size: 0.8rem;
+    color: var(--text-main);
+  }
+
+  html[data-system="sf1e"] .ucr-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .ucr-table th,
+  html[data-system="sf1e"] .ucr-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .ucr-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

@@ -266,8 +266,8 @@ const sfRaces = defineCollection({
 });
 
 const sfBestiary = defineCollection({
-  loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/bestiary" }),
-  schema: z.object({
+loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/bestiary/creatures" }),
+    schema: z.object({
     title: z.string(),
     originalTitle: z.string().optional(),
     cr: z.union([z.number(), z.string()]),
@@ -290,6 +290,56 @@ const sfBestiary = defineCollection({
     }).optional(),
     image: z.string().optional(),
     source: z.string().default('Архив пришельцев'),
+  }),
+});
+
+const sfGrafts = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/bestiary/grafts' }),
+    schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    graftType: z.enum([
+      'Тип существа',
+      'Подтип существа',
+      'Классовый шаблон',
+      'Шаблон-темплейт',
+      'Шаблон среды обитания',
+    ]),
+    // Для классовых шаблонов ("Боец", "Специалист", "Заклинатель")
+    requiredArray: z.string().optional(),
+    // Для темплейтов с требованием ПО (например, "ПО 4+")
+    reqCr: z.string().optional(),
+    // Краткие корректировки для таблицы (например, "+2 к Реакции")
+    adjustments: z.string().optional(),
+    // Краткая выжимка особенностей для таблицы-хаба
+    shortDescription: z.string().optional(),
+    source: z.string().default('Alien Archive'),
+  }),
+});
+
+const sfCreatureRules = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/bestiary/universal-rules' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    // Тип способности: "ЭС", "СС", "ЗС", "ЭС или СС", "ЭС, ЗС или СС"
+    abilityType: z.string().default('ЭС'),
+    // Раздел статблока для логического разделения в хабе
+    category: z.enum([
+      'Атакующие способности',
+      'Защитные способности',
+      'Чувства',
+      'Иммунитеты и сопротивления',
+      'Слабости',
+      'Прочие способности',
+    ]).default('Прочие способности'),
+    // Строка "Формат" из книги (пример записи в статблоке)
+    format: z.string().optional(),
+    // Строка "Рекомендации" для ведущего (Guidelines)
+    guidelines: z.string().optional(),
+    // Краткое описание для таблицы-хаба
+    shortDescription: z.string().optional(),
+    source: z.string().default('Alien Archive'),
   }),
 });
 
@@ -730,6 +780,18 @@ const sfStarshipShields = defineCollection({
   }),
 });
 
+const sfStarshipOtherSystems = defineCollection({
+  loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/other-systems' }),
+  schema: z.object({
+    title: z.string(),
+    originalTitle: z.string().optional(),
+    pcu: z.union([z.number(), z.string()]),
+    cost: z.union([z.number(), z.string()]),
+    shortDesc: z.string().optional(),
+    source: z.string().default('Pact Worlds'),
+  }),
+});
+
 const sfStarshipCountermeasures = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/starships/countermeasures' }),
   schema: z.object({
@@ -833,6 +895,8 @@ export const collections = {
   sfArchetypes,
   sfRaces,
   sfBestiary,
+  sfGrafts,
+  sfCreatureRules,
   sfWeapons,
   sfStarships,
   sfSolarianCrystals,
@@ -860,4 +924,5 @@ export const collections = {
   sfStarshipComputers,
   sfStarshipSensors,
   sfStarshipWeapons,
+  sfStarshipOtherSystems,
 };

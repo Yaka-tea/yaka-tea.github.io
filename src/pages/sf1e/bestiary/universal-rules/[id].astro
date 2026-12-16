@@ -1,0 +1,187 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const rules = await getCollection('sfCreatureRules');
+  return rules.map((rule) => ({
+    params: { id: rule.id },
+    props: { rule },
+  }));
+}
+
+const { rule } = Astro.props;
+const { data } = rule;
+const { Content } = await render(rule);
+
+const hasParams = Boolean(data.format || data.guidelines);
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Бестиарий">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="detail-header">
+        <div class="title-row">
+          <div class="title-group">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+            {data.source && (
+              <span class="source-tag" title="Источник">{data.source}</span>
+            )}
+          </div>
+
+          <div class="ucr-pills">
+            {data.abilityType && (
+              <span class="ucr-pill ucr-pill--type">{data.abilityType}</span>
+            )}
+            <span class="ucr-pill">{data.category}</span>
+          </div>
+        </div>
+      </header>
+
+      {hasParams && (
+        <dl class="ucr-params" aria-label="Параметры способности">
+          {data.format && (
+            <div class="param-item param-item--full">
+              <dt>Формат</dt>
+              <dd class="param-format">{data.format}</dd>
+            </div>
+          )}
+          {data.guidelines && (
+            <div class="param-item param-item--full">
+              <dt>Рекомендации</dt>
+              <dd>{data.guidelines}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .ucr-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .ucr-pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .ucr-pill--type {
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+  }
+
+  .ucr-params {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin: 0 0 1.15rem 0;
+    background: var(--bg-inset, var(--bg-sidebar));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .param-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .param-item:last-child {
+    border-bottom: none;
+  }
+
+  .param-item dt {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+
+  .param-item dd {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    color: var(--text-main);
+  }
+
+  .param-format {
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+  }
+</style>

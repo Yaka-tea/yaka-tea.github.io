@@ -1,0 +1,192 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const grafts = await getCollection('sfGrafts');
+  return grafts.map((graft) => ({
+    params: { id: graft.id },
+    props: { graft },
+  }));
+}
+
+const { graft } = Astro.props;
+const { data } = graft;
+const { Content } = await render(graft);
+
+const hasParams = Boolean(data.requiredArray || data.reqCr || data.adjustments);
+---
+
+<BaseLayout title={data.title} system="sf1e" section="Бестиарий">
+  <div class="detail-page">
+    <article class="detail-card">
+      <header class="detail-header">
+        <div class="title-row">
+          <div class="title-group">
+            <h1>
+              {data.title}
+              {data.originalTitle && (
+                <span class="original-title"> ({data.originalTitle})</span>
+              )}
+            </h1>
+            {data.source && (
+              <span class="source-tag" title="Источник">{data.source}</span>
+            )}
+          </div>
+
+          <span class="graft-type-pill">{data.graftType}</span>
+        </div>
+      </header>
+
+      {hasParams && (
+        <dl class="graft-params" aria-label="Параметры шаблона">
+          {data.requiredArray && (
+            <div class="param-item">
+              <dt>Требуемая матрица</dt>
+              <dd>{data.requiredArray}</dd>
+            </div>
+          )}
+          {data.reqCr && (
+            <div class="param-item">
+              <dt>Требование ПО</dt>
+              <dd>{data.reqCr}</dd>
+            </div>
+          )}
+          {data.adjustments && (
+            <div class="param-item param-item--full">
+              <dt>Корректировки</dt>
+              <dd>{data.adjustments}</dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      <section class="description">
+        <Content />
+      </section>
+    </article>
+  </div>
+</BaseLayout>
+
+<style>
+  .detail-header {
+    padding-bottom: 0.85rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+
+  h1 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .original-title {
+    font-size: 0.62em;
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  .source-tag {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 0 6px;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .graft-type-pill {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border: 1px solid var(--accent-border);
+    padding: 2px 9px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  /* Блок параметров в стиле заклинаний (показывается, если есть матрица / ПО / корректировки) */
+  .graft-params {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    margin: 0 0 1.15rem 0;
+    background: var(--bg-inset, var(--bg-sidebar));
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .param-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  .param-item:nth-child(2n),
+  .param-item--full {
+    border-right: none;
+  }
+
+  .param-item:last-child {
+    border-bottom: none;
+  }
+
+  .param-item--full {
+    grid-column: 1 / -1;
+    background: var(--bg-sidebar);
+  }
+
+  .param-item dt {
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+
+  .param-item dd {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.38;
+    color: var(--text-main);
+  }
+
+  @media (max-width: 640px) {
+    .graft-params {
+      grid-template-columns: 1fr;
+    }
+
+    .param-item {
+      border-right: none;
+    }
+  }
+</style>

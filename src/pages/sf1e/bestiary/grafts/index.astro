@@ -1,0 +1,501 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../../../../layouts/BaseLayout.astro';
+
+const rawGrafts = await getCollection('sfGrafts');
+
+const GROUP_ORDER = [
+  'Тип существа',
+  'Подтип существа',
+  'Классовый шаблон',
+  'Шаблон-темплейт',
+];
+
+const graftsData = rawGrafts.map((g) => ({
+  id: g.id,
+  title: g.data.title,
+  originalTitle: g.data.originalTitle || '',
+  graftType: g.data.graftType,
+  requiredArray: g.data.requiredArray || '',
+  reqCr: g.data.reqCr || '',
+  adjustments: g.data.adjustments || '',
+  shortDescription: g.data.shortDescription || '',
+  source: g.data.source || '',
+}));
+
+const allArrays = [...new Set(graftsData.map((g) => g.requiredArray).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+
+const allSources = [...new Set(graftsData.map((g) => g.source).filter(Boolean))].sort((a, b) =>
+  a.localeCompare(b, 'ru')
+);
+---
+
+<BaseLayout title="Шаблоны (Grafts)" system="sf1e" section="Бестиарий">
+  <div class="grafts-wrapper">
+    <div class="graft-controls">
+      <input
+        type="text"
+        id="graft-search"
+        class="graft-input"
+        placeholder="Поиск по названию, особенностям, корректировкам..."
+        autocomplete="off"
+      />
+
+      <select id="graft-type-filter" class="graft-select">
+        <option value="">Все типы шаблонов</option>
+        {GROUP_ORDER.map((g) => <option value={g}>{g}</option>)}
+      </select>
+
+      <select id="graft-array-filter" class="graft-select">
+        <option value="">Любая матрица</option>
+        {allArrays.map((a) => <option value={a}>{a}</option>)}
+      </select>
+
+      <select id="graft-source-filter" class="graft-select">
+        <option value="">Все источники</option>
+        {allSources.map((s) => <option value={s}>{s}</option>)}
+      </select>
+
+      <button type="button" id="graft-reset" class="graft-reset-btn" title="Сбросить все фильтры">
+        ✕
+      </button>
+    </div>
+
+    <div class="graft-counter" id="graft-counter"></div>
+    <div id="grafts-container"></div>
+  </div>
+
+  <script type="application/json" id="grafts-data" set:html={JSON.stringify(graftsData)} />
+  <script type="application/json" id="graft-group-order" set:html={JSON.stringify(GROUP_ORDER)} />
+
+  <script>
+    const allGrafts = JSON.parse(document.getElementById('grafts-data')?.textContent || '[]');
+    const groupOrder: string[] = JSON.parse(
+      document.getElementById('graft-group-order')?.textContent || '[]'
+    );
+
+    const container = document.getElementById('grafts-container')!;
+    const counter = document.getElementById('graft-counter')!;
+    const searchInput = document.getElementById('graft-search') as HTMLInputElement;
+    const typeFilter = document.getElementById('graft-type-filter') as HTMLSelectElement;
+    const arrayFilter = document.getElementById('graft-array-filter') as HTMLSelectElement;
+    const sourceFilter = document.getElementById('graft-source-filter') as HTMLSelectElement;
+    const resetBtn = document.getElementById('graft-reset')!;
+
+    function escapeHtml(str: unknown): string {
+      return String(str ?? '—')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function render() {
+      const q = normalizeText(searchInput.value.trim());
+      const selType = typeFilter.value;
+      const selArray = arrayFilter.value;
+      const selSource = sourceFilter.value;
+
+      typeFilter.classList.toggle('has-value', Boolean(selType));
+      arrayFilter.classList.toggle('has-value', Boolean(selArray));
+      sourceFilter.classList.toggle('has-value', Boolean(selSource));
+      resetBtn.classList.toggle('has-active', Boolean(q || selType || selArray || selSource));
+
+      const filtered = allGrafts.filter((g: any) => {
+        const matchSearch =
+          !q ||
+          normalizeText(g.title).includes(q) ||
+          normalizeText(g.originalTitle).includes(q) ||
+          normalizeText(g.adjustments).includes(q) ||
+          normalizeText(g.shortDescription).includes(q) ||
+          normalizeText(g.requiredArray).includes(q);
+        const matchType = !selType || g.graftType === selType;
+        const matchArray = !selArray || g.requiredArray === selArray;
+        const matchSource = !selSource || g.source === selSource;
+
+        return matchSearch && matchType && matchArray && matchSource;
+      });
+
+      counter.textContent =
+        filtered.length === allGrafts.length
+          ? `Всего: ${allGrafts.length}`
+          : `Найдено: ${filtered.length} из ${allGrafts.length}`;
+
+      if (filtered.length === 0) {
+        container.innerHTML =
+          '<div class="graft-table-card"><div class="empty-msg">По заданным фильтрам шаблоны не найдены</div></div>';
+        return;
+      }
+
+      const grouped = new Map<string, any[]>();
+      for (const g of filtered) {
+        if (!grouped.has(g.graftType)) grouped.set(g.graftType, []);
+        grouped.get(g.graftType)!.push(g);
+      }
+
+      const orderedGroups = [
+        ...groupOrder.filter((g) => grouped.has(g)),
+        ...[...grouped.keys()].filter((g) => !groupOrder.includes(g)),
+      ];
+
+      let html = '';
+      for (const groupName of orderedGroups) {
+        const items = grouped.get(groupName)!;
+        items.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+
+        const rows = items
+          .map((g) => {
+            const reqText = [g.requiredArray, g.reqCr].filter(Boolean).join(' · ') || '—';
+            const subLine = [g.originalTitle].filter(Boolean).map(escapeHtml).join(' · ');
+
+            return `
+              <tr data-href="/sf1e/bestiary/grafts/${encodeURIComponent(g.id)}" class="graft-row">
+                <td class="col-name">
+                  <a href="/sf1e/bestiary/grafts/${encodeURIComponent(g.id)}" class="graft-name-link">${escapeHtml(g.title)}</a>
+                  ${subLine ? `<span class="graft-sub">${subLine}</span>` : ''}
+                </td>
+                <td class="col-req">${escapeHtml(reqText)}</td>
+                <td class="col-adj">${escapeHtml(g.adjustments || '—')}</td>
+                <td class="col-desc">${escapeHtml(g.shortDescription || '—')}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        html += `
+          <section class="graft-group">
+            <div class="graft-divider">
+              <h2 class="divider-title">${escapeHtml(groupName)}</h2>
+              <span class="divider-line"></span>
+              <span class="divider-count">${items.length}</span>
+            </div>
+            <div class="graft-table-card">
+              <div class="graft-table-scroll">
+                <table class="graft-table">
+                  <thead>
+                    <tr>
+                      <th>Шаблон</th>
+                      <th>Матрица / ПО</th>
+                      <th>Корректировки</th>
+                      <th>Краткие особенности</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows}</tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    searchInput.addEventListener('input', render);
+    typeFilter.addEventListener('change', render);
+    arrayFilter.addEventListener('change', render);
+    sourceFilter.addEventListener('change', render);
+
+    resetBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      typeFilter.value = '';
+      arrayFilter.value = '';
+      sourceFilter.value = '';
+      render();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement === searchInput && searchInput.value) {
+        searchInput.value = '';
+        render();
+      }
+    });
+
+    container.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement;
+      if (target.closest('a')) return;
+      const row = target.closest('tr.graft-row') as HTMLElement | null;
+      if (row?.dataset.href) {
+        window.location.href = row.dataset.href;
+      }
+    });
+
+    render();
+  </script>
+</BaseLayout>
+
+<style is:global>
+  .grafts-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .graft-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+
+  .graft-input,
+  .graft-select,
+  .graft-reset-btn {
+    height: 32px;
+    background: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0 9px;
+    font-size: 0.82rem;
+    transition: border-color 0.12s, background-color 0.12s, color 0.12s, opacity 0.12s;
+  }
+
+  .graft-input {
+    flex: 2;
+    min-width: 200px;
+  }
+  .graft-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .graft-select {
+    flex: 1;
+    min-width: 140px;
+    cursor: pointer;
+  }
+
+  .graft-input:hover,
+  .graft-select:hover {
+    border-color: var(--border-strong);
+  }
+
+  .graft-input:focus,
+  .graft-select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-bg);
+  }
+
+  .graft-select.has-value {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  .graft-reset-btn {
+    cursor: pointer;
+    color: var(--text-muted);
+    width: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+  .graft-reset-btn.has-active {
+    opacity: 1;
+    color: var(--text-secondary);
+    border-color: var(--border-strong);
+  }
+  .graft-reset-btn:hover {
+    opacity: 1;
+    background: rgba(239, 68, 68, 0.12);
+    color: #ef4444;
+    border-color: rgba(239, 68, 68, 0.35);
+  }
+
+  .graft-counter {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+
+  .graft-group {
+    margin-bottom: 1.25rem;
+  }
+  .graft-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .graft-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    user-select: none;
+  }
+
+  .graft-divider .divider-title {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .graft-divider .divider-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border-subtle);
+  }
+
+  .graft-divider .divider-count {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    background: var(--bg-sidebar);
+    border: 1px solid var(--border-subtle);
+    border-radius: 99px;
+    padding: 0 6px;
+  }
+
+  .graft-table-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+  }
+
+  .graft-table-card .empty-msg {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+
+  .graft-table-scroll {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .graft-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    margin: 0;
+    font-size: 0.82rem;
+    color: var(--text-main);
+  }
+
+  .graft-table th {
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 7px 10px;
+    white-space: nowrap;
+  }
+
+  .graft-table th:first-child {
+    padding-left: 15px;
+  }
+
+  .graft-row {
+    cursor: pointer;
+  }
+
+  .graft-table td {
+    padding: 7px 10px;
+    vertical-align: middle;
+    line-height: 1.35;
+    border-bottom: 1px solid var(--border-subtle);
+    transition: background-color 0.1s ease;
+  }
+
+  .graft-row:last-child td {
+    border-bottom: none;
+  }
+
+  .graft-row:hover td {
+    background: var(--bg-card-hover);
+  }
+
+  .graft-row td:first-child {
+    border-left: 3px solid var(--accent-border);
+    padding-left: 12px;
+    transition: background-color 0.1s ease, border-left-color 0.1s ease;
+  }
+
+  .graft-row:hover td:first-child {
+    border-left-color: var(--accent);
+  }
+
+  .graft-table .col-name {
+    min-width: 180px;
+  }
+
+  .graft-name-link {
+    display: block;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-main);
+    text-decoration: none;
+    line-height: 1.25;
+  }
+
+  .graft-row:hover .graft-name-link {
+    color: var(--accent);
+  }
+
+  .graft-sub {
+    display: block;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .graft-table .col-req {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .graft-table .col-adj {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    min-width: 150px;
+  }
+
+  .graft-table .col-desc {
+    font-size: 0.8rem;
+    color: var(--text-main);
+  }
+
+  html[data-system="sf1e"] .graft-table-card {
+    box-shadow: var(--shadow-sm);
+  }
+
+  html[data-system="sf1e"] .graft-table th,
+  html[data-system="sf1e"] .graft-divider .divider-count {
+    background: var(--bg-main);
+  }
+
+  html[data-system="sf1e"] .graft-divider .divider-title {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+  }
+</style>

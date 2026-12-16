@@ -367,4 +367,15 @@ export const AMMUNITION_LIST: AmmunitionItem[] = [
     note: 'Ракета высокой плотности энергии; совместима с любым оружием, стреляющим ракетами.',
     source: 'Armory',
   },
+  {
+    name: 'Флешетты',
+    originalName: 'Flechettes',
+    group: 'Стандартные боеприпасы',
+    level: 1,
+    price: 75,
+    charges: 25,
+    bulk: 'Л',
+    special: '—',
+    source: 'Pact Worlds',
+  },
 ];

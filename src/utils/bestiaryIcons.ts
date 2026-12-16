@@ -198,7 +198,7 @@ export const SF_ROLE_LABELS: Record<SfMonsterRole, string> = {
   combatant:
     'Боец — лучше всего подходит для физического боя (в ближнем бою, на дистанции или и там, и там).',
   expert:
-    'Эксперт — наиболее эффективен в использовании различных навыков.',
+    'Специалист — наиболее эффективен в использовании различных навыков.',
   spellcaster:
     'Заклинатель — в первую очередь полагается на заклинания или псевдозаклинания.',
 };
@@ -207,7 +207,7 @@ const SF_ROLE_ALIASES: Record<string, SfMonsterRole> = {
   combatant: 'combatant',
   боец: 'combatant',
   expert: 'expert',
-  эксперт: 'expert',
+  специалист: 'expert',
   spellcaster: 'spellcaster',
   заклинатель: 'spellcaster',
 };
