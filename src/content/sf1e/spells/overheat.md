@@ -6,6 +6,7 @@ descriptors:
   - "огонь"
 levels:
   Техномант: 1
+  Исказитель: 1
 castingTime: "1 стандартное действие"
 range: "15 футов"
 targetOrArea: "Конусообразный всплеск"

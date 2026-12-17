@@ -14,6 +14,8 @@ const { armor } = Astro.props;
 const { data } = armor;
 const { Content } = await render(armor);
 const isPowered = data.group === 'Силовая броня';
+const isShield = data.group === 'Щиты';
+const hasSpecial = isShield && data.models.some((m) => m.special && m.special !== '—');
 
 function formatPrice(val: number | string): string {
   if (typeof val === 'number') return val.toLocaleString('ru-RU');
@@ -37,7 +39,7 @@ function formatSpecial(str?: string): string {
 }
 ---
 
-<BaseLayout title={data.title} system="sf1e" section="Броня">
+<BaseLayout title={data.title} system="sf1e" section={isShield ? 'Щиты' : 'Броня'}>
   <div class="detail-page">
     <article class="detail-card">
       <header class="armor-detail-header">
@@ -132,6 +134,41 @@ function formatSpecial(str?: string): string {
               )}
             </div>
           ))}
+        </div>
+      ) : isShield ? (
+        <div class="models-table-wrap">
+          <table class="models-table">
+            <thead>
+              <tr>
+                <th>Модель</th>
+                <th class="th-center">Ур.</th>
+                <th class="th-center">Цена</th>
+                <th class="th-center" title="Бонус щита при удержании / при выравнивании">Бонус щита</th>
+                <th class="th-center">Макс. ЛОВ</th>
+                <th class="th-center">Штраф</th>
+                <th class="th-center">Ячейки</th>
+                <th class="th-center">Вес</th>
+                {hasSpecial && <th>Особое</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {data.models.map((m) => (
+                <tr>
+                  <td class="col-model">{m.name}</td>
+                  <td class="col-num">{m.level}</td>
+                  <td class="col-num">{formatPrice(m.price)}</td>
+                  <td class="col-ac">{m.shieldBonus ?? '—'}</td>
+                  <td class="col-num">{m.maxDex}</td>
+                  <td class="col-num">{m.acp}</td>
+                  <td class="col-num">{m.upgradeSlots ?? 0}</td>
+                  <td class="col-num">{m.bulk}</td>
+                  {hasSpecial && (
+                    <td class="col-text col-special" set:html={formatSpecial(m.special)} />
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div class="models-table-wrap">
@@ -244,7 +281,7 @@ function formatSpecial(str?: string): string {
     font-weight: 600;
   }
 
-  /* === ТАБЛИЦА МОДЕЛЕЙ (Лёгкая и Тяжёлая броня) === */
+  /* === ТАБЛИЦА МОДЕЛЕЙ (Лёгкая, Тяжёлая броня и Щиты) === */
   .models-table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -334,6 +371,10 @@ function formatSpecial(str?: string): string {
     color: var(--text-main);
     text-align: center;
     white-space: nowrap;
+  }
+
+  .col-special {
+    min-width: 180px;
   }
 
   /* === СТАТБЛОК СИЛОВОЙ БРОНИ === */

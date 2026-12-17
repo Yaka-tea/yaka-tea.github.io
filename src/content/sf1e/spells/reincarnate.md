@@ -5,6 +5,7 @@ school: "Преобразование"
 descriptors: []
 levels:
   Мистик: 4
+  Исказитель: 4
 castingTime: "10 минут"
 range: "Касание"
 targetOrArea: "Одно мёртвое существо"

@@ -5,6 +5,7 @@ school: "Иллюзия"
 descriptors: []
 levels:
   Техномант: 3
+  Исказитель: 3
 castingTime: "1 стандартное действие"
 range: "Касание"
 targetOrArea: "Одно существо"

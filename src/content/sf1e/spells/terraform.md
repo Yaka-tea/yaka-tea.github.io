@@ -5,6 +5,7 @@ school: "Преобразование"
 descriptors: []
 levels:
   Мистик: 6
+  Исказитель: 6
 castingTime: "1 час"
 range: "100 футов"
 targetOrArea: "Излучение радиусом 100 футов с центром на вас"

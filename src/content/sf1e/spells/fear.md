@@ -8,6 +8,7 @@ descriptors:
   - "воздействие на разум"
 levels:
   Мистик: 1
+  Исказитель: 1
 castingTime: "1 стандартное действие"
 range: "См. текст"
 targetOrArea: "См. текст"

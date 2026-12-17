@@ -8,9 +8,10 @@ const GROUP_ORDER = [
   'Лёгкая броня',
   'Тяжёлая броня',
   'Силовая броня',
+  'Щиты',
 ];
 
-// Разворачиваем каждую линейку брони в плоский список моделей
+// Разворачиваем каждую линейку брони и щитов в плоский список моделей
 const armorData = rawArmor.flatMap((a) =>
   a.data.models.map((m) => ({
     parentId: a.id,
@@ -27,7 +28,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
 );
 ---
 
-<BaseLayout title="Броня" system="sf1e" section="Снаряжение">
+<BaseLayout title="Броня и щиты" system="sf1e" section="Снаряжение">
   <div class="armor-wrapper">
     <div class="armor-controls">
       <input
@@ -39,7 +40,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
       />
 
       <select id="armor-group-filter" class="armor-select">
-        <option value="">Все типы брони</option>
+        <option value="">Все типы</option>
         {GROUP_ORDER.map((g) => <option value={g}>{g}</option>)}
       </select>
 
@@ -105,6 +106,15 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
         .replace(/'/g, '&#39;');
     }
 
+    function normalizeText(str: unknown): string {
+      return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
+    }
+
+    function formatInline(str: unknown): string {
+      const val = str ? String(str) : '—';
+      return escapeHtml(val).replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    }
+
     // Безопасно парсит числа вроде 126400 или "126,400" для корректной сортировки
     function parseNum(val: unknown): number {
       if (typeof val === 'number') return Number.isFinite(val) ? val : -1;
@@ -123,7 +133,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
     }
 
     function render() {
-      const q = searchInput.value.trim().toLowerCase();
+      const q = normalizeText(searchInput.value.trim());
       const selGroup = groupFilter.value;
       const selSource = sourceFilter.value;
       const minLvl = levelMinInput.value !== '' ? Number(levelMinInput.value) : null;
@@ -142,11 +152,11 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
       const filtered = allArmor.filter((a: any) => {
         const matchSearch =
           !q ||
-          String(a.name ?? '').toLowerCase().includes(q) ||
-          String(a.originalName ?? '').toLowerCase().includes(q) ||
-          String(a.parentTitle ?? '').toLowerCase().includes(q) ||
-          String(a.originalTitle ?? '').toLowerCase().includes(q) ||
-          String(a.special ?? '').toLowerCase().includes(q);
+          normalizeText(a.name).includes(q) ||
+          normalizeText(a.originalName).includes(q) ||
+          normalizeText(a.parentTitle).includes(q) ||
+          normalizeText(a.originalTitle).includes(q) ||
+          normalizeText(a.special).includes(q);
         const matchGroup = !selGroup || a.group === selGroup;
         const matchSource = !selSource || a.source === selSource;
 
@@ -171,7 +181,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
 
       if (filtered.length === 0) {
         container.innerHTML =
-          '<div class="armor-table-card"><div class="empty-msg">По заданным фильтрам броня не найдена</div></div>';
+          '<div class="armor-table-card"><div class="empty-msg">По заданным фильтрам ничего не найдено</div></div>';
         return;
       }
 
@@ -195,6 +205,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
       for (const groupName of orderedGroups) {
         const items = grouped.get(groupName)!;
         const isPowered = groupName === 'Силовая броня';
+        const isShield = groupName === 'Щиты';
 
         items.sort((a, b) => {
           const valA = parseNum(a[sortField]);
@@ -249,6 +260,45 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
                   <td class="col-num">${escapeHtml(a.weaponSlots ?? '—')}</td>
                   <td class="col-num">${escapeHtml(a.upgradeSlots ?? '—')}</td>
                   <td class="col-num">${escapeHtml(a.bulk)}</td>
+                </tr>
+              `
+            )
+            .join('');
+        } else if (isShield) {
+          // Своя таблица для Щитов (Бонус щита вместо ЭКБ/ККБ, без скорости, с особыми свойствами)
+          theadHtml = `
+            <tr>
+              <th>Модель щита</th>
+              <th class="th-center th-sortable ${sortField === 'level' ? 'is-sorted' : ''}" data-sort="level" title="Сортировать по уровню">
+                Ур. <span class="sort-arrow">${lvlArrow}</span>
+              </th>
+              <th class="th-center th-sortable ${sortField === 'price' ? 'is-sorted' : ''}" data-sort="price" title="Сортировать по цене">
+                Цена <span class="sort-arrow">${priceArrow}</span>
+              </th>
+              <th class="th-center" title="Бонус щита при удержании / при выравнивании">Бонус щита</th>
+              <th class="th-center" title="Максимальный бонус Ловкости">Макс. ЛОВ</th>
+              <th class="th-center" title="Штраф за доспехи">Штраф</th>
+              <th class="th-center" title="Ячейки улучшений">Ячейки</th>
+              <th class="th-center">Гром.</th>
+              <th>Особое</th>
+            </tr>
+          `;
+
+          rowsHtml = items
+            .map(
+              (a) => `
+                <tr data-href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-row">
+                  <td class="col-name">
+                    <a href="/sf1e/equipment/armor/${encodeURIComponent(a.parentId)}" class="armor-name-link">${escapeHtml(a.name)}</a>
+                  </td>
+                  <td class="col-num">${escapeHtml(a.level)}</td>
+                  <td class="col-num">${formatPrice(a.price)}</td>
+                  <td class="col-ac">${escapeHtml(a.shieldBonus ?? '—')}</td>
+                  <td class="col-num">${escapeHtml(a.maxDex)}</td>
+                  <td class="col-num">${escapeHtml(a.acp)}</td>
+                  <td class="col-num">${escapeHtml(a.upgradeSlots ?? 0)}</td>
+                  <td class="col-num">${escapeHtml(a.bulk)}</td>
+                  <td class="col-special">${formatInline(a.special)}</td>
                 </tr>
               `
             )
@@ -679,7 +729,7 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
     white-space: nowrap;
   }
 
-  /* ЭКБ и ККБ чуть выделены, как урон в таблице оружия */
+  /* ЭКБ, ККБ и Бонус щита чуть выделены, как урон в таблице оружия */
   .col-ac {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
@@ -701,6 +751,23 @@ const allSources = [...new Set(armorData.map((a) => a.source).filter(Boolean))].
     font-size: 0.78rem;
     color: var(--text-secondary);
     white-space: nowrap;
+  }
+
+  .col-special {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    min-width: 180px;
+  }
+
+  .col-special a {
+    color: var(--link-cond);
+    text-decoration: none;
+    border-bottom: 1px dashed var(--link-cond);
+  }
+
+  .col-special a:hover {
+    color: var(--link-cond-hover);
+    border-bottom-style: solid;
   }
 
   html[data-system="sf1e"] .armor-table-card {

@@ -6,6 +6,7 @@ descriptors: []
 levels:
   Мистик: 5
   Техномант: 5
+  Исказитель: 5
 castingTime: "10 минут"
 range: "Персональная"
 targetOrArea: "Вы"

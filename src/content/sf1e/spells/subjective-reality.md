@@ -6,6 +6,7 @@ descriptors:
   - "воздействие на разум"
 levels:
   Мистик: 6
+  Исказитель: 6
 castingTime: "1 стандартное действие"
 range: "Персональная"
 targetOrArea: "Вы"

@@ -6,6 +6,7 @@ descriptors:
   - "исцеление"
 levels:
   Мистик: 2
+  Исказитель: 2
 castingTime: "1 стандартное действие"
 range: "Касание"
 targetOrArea: "Одно существо"

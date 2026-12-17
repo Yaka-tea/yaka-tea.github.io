@@ -5,6 +5,7 @@ school: "Преобразование"
 descriptors: []
 levels:
   Техномант: 5
+  Исказитель: 5
 castingTime: "1 стандартное действие"
 range: "Касание"
 targetOrArea: "Один конструкт или оружие"

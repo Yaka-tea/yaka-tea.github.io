@@ -6,6 +6,7 @@ descriptors:
   - "сила"
 levels:
   Мистик: 2
+  Исказитель: 2
 castingTime: "1 стандартное действие"
 range: "30 футов"
 targetOrArea: "Конусообразный всплеск"

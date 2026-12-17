@@ -5,6 +5,7 @@ school: "Преобразование"
 descriptors: []
 levels:
   Техномант: 1
+  Исказитель: 1
 castingTime: "1 стандартное действие; см. текст"
 range: "См. текст"
 targetOrArea: "См. текст"

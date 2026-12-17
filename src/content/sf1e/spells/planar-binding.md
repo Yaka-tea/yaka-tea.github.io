@@ -7,6 +7,7 @@ descriptors:
 levels:
   Мистик: 4
   Техномант: 4
+  Исказитель: 4
 castingTime: "10 минут"
 range: "Близкая (25 футов + 5 футов/2 уровня)"
 targetOrArea: "См. текст"

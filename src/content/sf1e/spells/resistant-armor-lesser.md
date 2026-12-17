@@ -6,6 +6,7 @@ descriptors: []
 levels:
   Мистик: 3
   Техномант: 3
+  Исказитель: 3
 castingTime: "1 стандартное действие"
 range: "Касание"
 targetOrArea: "Одно существо в броне"

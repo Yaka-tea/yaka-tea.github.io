@@ -6,6 +6,7 @@ descriptors: []
 levels:
   Мистик: 2
   Техномант: 2
+  Исказитель: 2
 castingTime: "1 стандартное действие"
 range: "Персональная"
 targetOrArea: "Вы"

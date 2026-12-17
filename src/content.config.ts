@@ -295,7 +295,8 @@ loader: glob({ pattern: "**/*.md", base: "./src/content/sf1e/bestiary/creatures"
 
 const sfGrafts = defineCollection({
   loader: glob({ pattern: '**/*.{md,mdx}', base: './src/content/sf1e/bestiary/grafts' }),
-    schema: z.object({
+  // в твоём файле сейчас указано './src/content/sf1e/grafts' (без /bestiary)
+  schema: z.object({
     title: z.string(),
     originalTitle: z.string().optional(),
     graftType: z.enum([
@@ -305,15 +306,11 @@ const sfGrafts = defineCollection({
       'Шаблон-темплейт',
       'Шаблон среды обитания',
     ]),
-    // Для классовых шаблонов ("Боец", "Специалист", "Заклинатель")
     requiredArray: z.string().optional(),
-    // Для темплейтов с требованием ПО (например, "ПО 4+")
     reqCr: z.string().optional(),
-    // Краткие корректировки для таблицы (например, "+2 к Реакции")
     adjustments: z.string().optional(),
-    // Краткая выжимка особенностей для таблицы-хаба
     shortDescription: z.string().optional(),
-    source: z.string().default('Alien Archive'),
+    source: z.string().default('Alien Archive 1'),
   }),
 });
 
@@ -442,6 +439,7 @@ const sfArmor = defineCollection({
       'Лёгкая броня',
       'Тяжёлая броня',
       'Силовая броня',
+      'Щиты',
     ]),
     source: z.string().default('Основная книга правил'),
     models: z.array(
@@ -463,7 +461,8 @@ const sfArmor = defineCollection({
         damage: z.string().optional(),                             // Урон (например, "1d10 Дрб")
         size: z.string().optional(),                               // Размер и досягаемость (например, "Большой (10 фт.)")
         capacity: z.union([z.number(), z.string()]).optional(),    // Ёмкость батареи
-        usage: z.string().optional(),                              // Расход (например, "1/час")
+        usage: z.string().optional(), 
+        shieldBonus: z.string().optional(),                             // Расход (например, "1/час")
         weaponSlots: z.union([z.number(), z.string()]).optional(), // Слоты оружия
         special: z.string().optional(),                            // Особые свойства (поддерживает Markdown-ссылки)
       })

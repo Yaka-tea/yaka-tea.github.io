@@ -1,5 +1,5 @@
 ---
-title: "Направленная атака отказа в силе"
+title: "Направленное подавление силы"
 originalTitle: "Directed Denial of Strength Attack"
 school: "Очарование"
 descriptors:

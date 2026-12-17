@@ -5,6 +5,7 @@ school: "Некромантия"
 descriptors: []
 levels:
   Мистик: 0
+  Исказитель: 0
 castingTime: "1 стандартное действие"
 range: "Касание"
 targetOrArea: "Одно существо"

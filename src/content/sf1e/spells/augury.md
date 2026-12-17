@@ -5,6 +5,7 @@ school: "Прорицание"
 descriptors: []
 levels:
   Мистик: 2
+  Исказитель: 2
 castingTime: "1 минута"
 range: "Персональная"
 targetOrArea: "Вы"

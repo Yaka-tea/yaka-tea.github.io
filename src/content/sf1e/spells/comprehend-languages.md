@@ -5,6 +5,7 @@ school: "Прорицание"
 descriptors: []
 levels:
   Техномант: 1
+  Исказитель: 1
 castingTime: "1 стандартное действие"
 range: "Персональная"
 targetOrArea: "Вы"

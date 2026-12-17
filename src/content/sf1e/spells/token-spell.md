@@ -1,11 +1,12 @@
 ---
-title: "Фокус"
+title: "Пустяковое заклинание"
 originalTitle: "Token Spell"
 school: "Преобразование"
 descriptors: []
 levels:
   Мистик: 0
   Техномант: 0
+  Исказитель: 0
 castingTime: "1 стандартное действие"
 range: "10 футов"
 targetOrArea: "См. текст"

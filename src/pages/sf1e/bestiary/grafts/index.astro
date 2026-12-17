@@ -9,6 +9,7 @@ const GROUP_ORDER = [
   'Подтип существа',
   'Классовый шаблон',
   'Шаблон-темплейт',
+  'Шаблон среды обитания',
 ];
 
 const graftsData = rawGrafts.map((g) => ({
@@ -97,6 +98,10 @@ const allSources = [...new Set(graftsData.map((g) => g.source).filter(Boolean))]
       return String(str ?? '').toLowerCase().replace(/ё/g, 'е');
     }
 
+    function encodeIdPath(id: string): string {
+      return id.split('/').map(encodeURIComponent).join('/');
+    }
+
     function render() {
       const q = normalizeText(searchInput.value.trim());
       const selType = typeFilter.value;
@@ -154,11 +159,12 @@ const allSources = [...new Set(graftsData.map((g) => g.source).filter(Boolean))]
           .map((g) => {
             const reqText = [g.requiredArray, g.reqCr].filter(Boolean).join(' · ') || '—';
             const subLine = [g.originalTitle].filter(Boolean).map(escapeHtml).join(' · ');
+            const href = `/sf1e/bestiary/grafts/${encodeIdPath(g.id)}`;
 
             return `
-              <tr data-href="/sf1e/bestiary/grafts/${encodeURIComponent(g.id)}" class="graft-row">
+              <tr data-href="${href}" class="graft-row">
                 <td class="col-name">
-                  <a href="/sf1e/bestiary/grafts/${encodeURIComponent(g.id)}" class="graft-name-link">${escapeHtml(g.title)}</a>
+                  <a href="${href}" class="graft-name-link">${escapeHtml(g.title)}</a>
                   ${subLine ? `<span class="graft-sub">${subLine}</span>` : ''}
                 </td>
                 <td class="col-req">${escapeHtml(reqText)}</td>

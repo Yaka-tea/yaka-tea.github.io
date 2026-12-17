@@ -6,6 +6,7 @@ descriptors:
   - "зависимое от языка"
 levels:
   Мистик: 0
+  Исказитель: 0
 castingTime: "1 минута"
 range: "Касание"
 targetOrArea: "Одно мёртвое существо"
