@@ -36,9 +36,4 @@ models:
     special: "[Взрыв](/weapon-properties/explode) ([вязкое](/weapon-properties/mire) 1 минута, 25 фт.)"
 ---
 
-
-<figure class="md-figure align-left" style="--fig-width: 14%;">
-  <img src="/images/sf1e/weapons/web-grenade.webp" alt="" loading="lazy" />
-</figure>
-
 Разработанная с использованием образцов биологической паутины хаанов, паутинная граната при взрыве покрывает область липкими нитями высокопрочных волокон, превращая затронутую зону в труднопроходимую местность.

@@ -48,9 +48,4 @@ models:
     special: "[Живое](/weapon-properties/living)"
 ---
 
-<figure class="md-figure align-left" style="--fig-width: 24%;">
-  <img src="/images/sf1e/weapons/yellow-jacket-sting-pistol.webp" alt="" loading="lazy" />
-  <img src="/images/sf1e/weapons/hornet-sting-pistol.webp" alt="" loading="lazy" />
-</figure>
-
 Жалящие пистолеты — это живое оружие, созданное на основе образцов технологий Роя, добытых за последнее столетие. Хитиновое оружие преобразует энергию для внутренней выработки и выстреливания смазанных кислотой игл, способных наносить цели продолжительный урон. Модели «муравей» прочны и широко распространены, тогда как «оса-веспа» и «оса» мощнее. Модели «шершень» — самые тяжёлые и опасные из этого оружия.

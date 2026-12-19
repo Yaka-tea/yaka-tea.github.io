@@ -23,9 +23,4 @@ models:
     bulk: 43
 ---
 
-
-<figure class="md-figure align-right" style="--fig-width: 20%;">
-  <img src="/images/sf1e/armor/jarlslayer.webp" alt="" loading="lazy" />
-</figure>
-
 Созданный дварфами костюм «Ярлобой» традиционно выполнен в форме коренастого, тяжело бронированного дварфа с сочленёнными кистями, хотя другие расы разработали более обтекаемые и современные на вид версии.

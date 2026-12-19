@@ -57,8 +57,3 @@ models:
     bulk: "Л"
     special: "[Антибиологическое](/weapon-properties/antibiological)"
 ---
-
-<figure class="md-figure align-left" style="--fig-width: 28%;">
-  <img src="/images/sf1e/weapons/harmonic-dirge-pistol.webp" alt="" loading="lazy" />
-</figure>
-

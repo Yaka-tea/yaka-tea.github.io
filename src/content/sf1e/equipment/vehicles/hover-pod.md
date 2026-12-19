@@ -18,7 +18,3 @@ systems: "Автоуправление, планетарный коммуник�
 passengers: 3
 source: "Core Rulebook"
 ---
-<figure class="md-figure align-right" style="--fig-width: 25%;">
-  <img src="/images/sf1e/weapons/hover-pod.webp" alt="" loading="lazy" />
-</figure>
-
