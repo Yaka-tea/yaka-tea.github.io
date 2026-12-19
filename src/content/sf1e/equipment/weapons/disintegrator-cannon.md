@@ -48,4 +48,9 @@ models:
     special: "[Линия](/weapon-properties/line), [громоздкое](/weapon-properties/unwieldy)"
 ---
 
+
+<figure class="md-figure align-left" style="--fig-width: 32%;">
+  <img src="/images/sf1e/weapons/executioners-disintegrator-cannon.webp" alt="" loading="lazy" />
+</figure>
+
 Эта широкоствольная пушка испускает поток красноватой энергии, питаемый тяжёлым протонным резервуаром оружия, поражая всех врагов на линии. Как и большинство дезинтеграторного оружия, она выпускается в моделях «ликвидатор», «истребитель», «палач» и «уничтожитель».

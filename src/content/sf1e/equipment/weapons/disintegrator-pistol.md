@@ -48,4 +48,9 @@ models:
     special: "—"
 ---
 
+
+<figure class="md-figure align-left" style="--fig-width: 28%;">
+  <img src="/images/sf1e/weapons/liquidator-disintegrator-pistol.webp" alt="" loading="lazy" />
+</figure>
+
 Этот увесистый пистолет оснащён двумя небольшими внутренними резервуарами, вырабатывающими энергию, необходимую для разжижения целей владельца. Дезинтеграторные пистолеты выпускаются в моделях «ликвидатор», «истребитель», «палач» и «уничтожитель».

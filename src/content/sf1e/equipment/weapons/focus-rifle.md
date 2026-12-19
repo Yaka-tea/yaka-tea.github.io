@@ -48,4 +48,13 @@ models:
     special: "[Пробивное](/weapon-properties/penetrating), [снайперское](/weapon-properties/sniper) (1000 фт.), [громоздкое](/weapon-properties/unwieldy)"
 ---
 
+
+<figure class="md-figure align-left" style="--fig-width: 35%;">
+  <img src="/images/sf1e/weapons/dual-focus-rifle.webp" alt="" loading="lazy" />
+</figure>
+
+<figure class="md-figure align-left" style="--fig-width: 34%;">
+  <img src="/images/sf1e/weapons/quad-focus-rifle.webp" alt="" loading="lazy" />
+</figure>
+
 Эта удлинённая лазерная винтовка содержит дополнительные линзы, ещё сильнее фокусирующие излучение и создающие мощный луч, способный пробивать многие материалы на дистанциях, намного превосходящих дальность обычной лазерной винтовки. Двойная, тройная и четверная фокусирующие винтовки используют всё большее число фокусирующих линз, усиливая лазер, но кратно увеличивая цену. Линзы составной фокусирующей винтовки изготовлены из редкой разновидности стекла, создавая самый мощный луч, доступный в настоящее время для такого оружия.
